@@ -34,12 +34,12 @@ function InputLevelMeter({ level, vertical = true }) {
 function DeviceIcon({ label = '' }) {
   const lower = label.toLowerCase();
   if (lower.includes('usb') || lower.includes('piano') || lower.includes('keyboard'))
-    return <span style={{ fontSize: 14 }}>🎹</span>;
+    return <span style={{ fontSize: 'calc(14px * var(--font-scale, 1))' }}>🎹</span>;
   if (lower.includes('interface') || lower.includes('focusrite') || lower.includes('scarlett') || lower.includes('apollo') || lower.includes('motu'))
-    return <span style={{ fontSize: 14 }}>🎛</span>;
+    return <span style={{ fontSize: 'calc(14px * var(--font-scale, 1))' }}>🎛</span>;
   if (lower.includes('headset') || lower.includes('airpod') || lower.includes('bluetooth'))
-    return <span style={{ fontSize: 14 }}>🎧</span>;
-  return <span style={{ fontSize: 14 }}>🎙</span>;
+    return <span style={{ fontSize: 'calc(14px * var(--font-scale, 1))' }}>🎧</span>;
+  return <span style={{ fontSize: 'calc(14px * var(--font-scale, 1))' }}>🎙</span>;
 }
 
 export default function InputPanel({

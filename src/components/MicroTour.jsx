@@ -208,7 +208,7 @@ function NudgeChip({ tour, onAccept, onDismiss }) {
         display: 'flex', alignItems: 'center', gap: 7,
       }}>
         <span style={{ width: 6, height: 6, borderRadius: '50%', background: tour.accent, flexShrink: 0, boxShadow: `0 0 6px ${tour.accent}` }} />
-        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 8, letterSpacing: '0.1em', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
+        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', letterSpacing: '0.1em', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
           {tour.prompt}
         </span>
       </div>
@@ -217,7 +217,7 @@ function NudgeChip({ tour, onAccept, onDismiss }) {
         onClick={accept}
         style={{
           padding: '7px 14px', background: tour.accent, border: 'none',
-          color: '#000', fontFamily: 'var(--font-mono)', fontSize: 7,
+          color: '#000', fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))',
           letterSpacing: '0.15em', fontWeight: 700, cursor: 'pointer',
           whiteSpace: 'nowrap',
         }}
@@ -229,7 +229,7 @@ function NudgeChip({ tour, onAccept, onDismiss }) {
         onClick={dismiss}
         style={{
           padding: '7px 10px', background: 'none', border: 'none',
-          color: 'var(--text-muted)', cursor: 'pointer', fontSize: 11,
+          color: 'var(--text-muted)', cursor: 'pointer', fontSize: 'calc(11px * var(--font-scale, 1))',
         }}
       >
         ✕
@@ -302,18 +302,18 @@ function TourCard({ tour, onClose }) {
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <span style={{
-            fontFamily: 'var(--font-mono)', fontSize: 7, letterSpacing: '0.2em',
+            fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', letterSpacing: '0.2em',
             color: tour.accent, fontWeight: 700,
           }}>
             {tour.label} GUIDE
           </span>
-          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 6, color: 'var(--text-muted)', letterSpacing: '0.1em' }}>
+          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(6px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.1em' }}>
             {step + 1}/{tour.steps.length}
           </span>
         </div>
         <button
           onClick={onClose}
-          style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: 12, lineHeight: 1, padding: 2 }}
+          style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: 'calc(12px * var(--font-scale, 1))', lineHeight: 1, padding: 2 }}
         >
           ✕
         </button>
@@ -327,13 +327,13 @@ function TourCard({ tour, onClose }) {
         transition: 'opacity 0.14s ease, transform 0.14s ease',
       }}>
         <div style={{
-          fontFamily: 'var(--font-mono)', fontSize: 9, fontWeight: 700,
+          fontFamily: 'var(--font-mono)', fontSize: 'calc(9px * var(--font-scale, 1))', fontWeight: 700,
           letterSpacing: '0.1em', color: 'var(--text-bright)', marginBottom: 7,
         }}>
           {current.title}
         </div>
         <p style={{
-          fontFamily: 'var(--font-sans)', fontSize: 11.5, lineHeight: 1.65,
+          fontFamily: 'var(--font-sans)', fontSize: 'calc(11.5px * var(--font-scale, 1))', lineHeight: 1.65,
           color: 'var(--text-secondary)', margin: 0, marginBottom: 14,
         }}>
           {current.body}
@@ -363,7 +363,7 @@ function TourCard({ tour, onClose }) {
                 padding: '6px 12px', borderRadius: 3,
                 border: '1px solid var(--border-default)', background: 'none',
                 color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)',
-                fontSize: 7, letterSpacing: '0.12em', cursor: 'pointer',
+                fontSize: 'calc(7px * var(--font-scale, 1))', letterSpacing: '0.12em', cursor: 'pointer',
               }}
             >
               ← BACK
@@ -376,7 +376,7 @@ function TourCard({ tour, onClose }) {
               border: `1px solid ${tour.accent}`,
               background: isLast ? tour.accent : tour.accent + '18',
               color: isLast ? '#000' : tour.accent,
-              fontFamily: 'var(--font-mono)', fontSize: 7,
+              fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))',
               letterSpacing: '0.18em', cursor: 'pointer', fontWeight: 700,
             }}
           >

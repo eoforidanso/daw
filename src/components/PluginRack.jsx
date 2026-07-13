@@ -44,15 +44,15 @@ function PluginCard({ instance, onParam, onRemove }) {
         cursor: 'pointer',
       }} onClick={() => setCollapsed(c => !c)}>
         <div style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--accent-cyan)' }} />
-        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9, letterSpacing: '0.15em', color: 'var(--text-bright)', flex: 1 }}>
+        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(9px * var(--font-scale, 1))', letterSpacing: '0.15em', color: 'var(--text-bright)', flex: 1 }}>
           {def.name}
         </span>
-        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 7, color: 'var(--text-muted)' }}>
+        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: 'var(--text-muted)' }}>
           {collapsed ? '▶' : '▼'}
         </span>
         <button
           onClick={e => { e.stopPropagation(); onRemove(instance.instanceId); }}
-          style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: 11, lineHeight: 1, padding: 0 }}
+          style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: 'calc(11px * var(--font-scale, 1))', lineHeight: 1, padding: 0 }}
         >
           ✕
         </button>
@@ -87,7 +87,7 @@ function PluginBrowser({ onAdd }) {
         style={{
           width: '100%', padding: '7px 0', borderRadius: 3,
           border: '1px dashed var(--border-strong)', background: 'none',
-          color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)', fontSize: 8,
+          color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))',
           letterSpacing: '0.18em', cursor: 'pointer', transition: 'all 0.1s',
         }}
       >
@@ -111,16 +111,16 @@ function PluginBrowser({ onAdd }) {
               onMouseLeave={e => { e.currentTarget.style.background = ''; }}
             >
               <div style={{
-                fontFamily: 'var(--font-mono)', fontSize: 7, letterSpacing: '0.08em',
+                fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', letterSpacing: '0.08em',
                 background: 'var(--bg-element)', border: '1px solid var(--border-default)',
                 borderRadius: 2, padding: '1px 5px', color: 'var(--text-muted)',
               }}>
                 {p.category.toUpperCase()}
               </div>
-              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: 'var(--text-primary)', letterSpacing: '0.1em' }}>
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(9px * var(--font-scale, 1))', color: 'var(--text-primary)', letterSpacing: '0.1em' }}>
                 {p.name}
               </span>
-              <span style={{ marginLeft: 'auto', fontFamily: 'var(--font-mono)', fontSize: 7, color: 'var(--text-muted)' }}>
+              <span style={{ marginLeft: 'auto', fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: 'var(--text-muted)' }}>
                 v{p.version}
               </span>
             </div>
@@ -140,7 +140,7 @@ function TrackPluginChain({ track, instances, onAdd, onParam, onRemove }) {
         display: 'flex', alignItems: 'center', gap: 6,
       }}>
         <div style={{ width: 8, height: 8, borderRadius: 2, background: track.color, flexShrink: 0 }} />
-        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 8, letterSpacing: '0.15em', color: 'var(--text-primary)' }}>
+        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', letterSpacing: '0.15em', color: 'var(--text-primary)' }}>
           {track.name}
         </span>
       </div>

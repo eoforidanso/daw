@@ -94,7 +94,7 @@ function InsertSlot({ name, color, active, onToggle }) {
         cursor: 'pointer', transition: 'all 0.1s',
       }}
     >
-      <span style={{ fontFamily: 'var(--font-mono)', fontSize: 7, letterSpacing: '0.08em', color: active ? color : 'var(--text-muted)' }}>
+      <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', letterSpacing: '0.08em', color: active ? color : 'var(--text-muted)' }}>
         {name}
       </span>
     </div>
@@ -134,7 +134,7 @@ function ChannelStrip({ track, onUpdate, getLevel, isPlaying, onEQChange, isMast
           <button
             onClick={() => onExportMidi(track.id, track.name)}
             title="Export MIDI"
-            style={{ marginLeft: 'auto', flexShrink: 0, padding: '0 3px', height: 12, borderRadius: 2, border: '1px solid var(--border-subtle)', background: 'var(--bg-element)', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: 6, cursor: 'pointer', lineHeight: 1 }}
+            style={{ marginLeft: 'auto', flexShrink: 0, padding: '0 3px', height: 12, borderRadius: 2, border: '1px solid var(--border-subtle)', background: 'var(--bg-element)', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: 'calc(6px * var(--font-scale, 1))', cursor: 'pointer', lineHeight: 1 }}
           >.mid</button>
         )}
       </div>
@@ -156,9 +156,9 @@ function ChannelStrip({ track, onUpdate, getLevel, isPlaying, onEQChange, isMast
       {/* Sidechain source selector */}
       {!isMaster && tracks?.length > 0 && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 3, marginTop: 2 }}>
-          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 5, color: 'var(--text-muted)', letterSpacing: '0.1em' }}>SC</span>
+          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(5px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.1em' }}>SC</span>
           <select value={sidechainSource ?? ''} onChange={e => onSidechainChange?.(track.id, e.target.value || null)}
-            style={{ flex: 1, fontSize: 6, fontFamily: 'var(--font-mono)', background: 'var(--bg-element)', color: 'var(--text-secondary)', border: '1px solid var(--border-faint)', borderRadius: 2, padding: '1px 2px' }}>
+            style={{ flex: 1, fontSize: 'calc(6px * var(--font-scale, 1))', fontFamily: 'var(--font-mono)', background: 'var(--bg-element)', color: 'var(--text-secondary)', border: '1px solid var(--border-faint)', borderRadius: 2, padding: '1px 2px' }}>
             <option value="">OFF</option>
             {tracks.filter(t => t.id !== track.id).map(t => (
               <option key={t.id} value={t.id}>{t.name}</option>
@@ -194,7 +194,7 @@ function ChannelStrip({ track, onUpdate, getLevel, isPlaying, onEQChange, isMast
       </div>
 
       {/* dB readout */}
-      <div style={{ fontFamily: 'var(--font-mono)', fontSize: 7, color: 'var(--text-muted)', textAlign: 'center' }}>
+      <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: 'var(--text-muted)', textAlign: 'center' }}>
         {track.volume === 0 ? '–∞' : `${Math.round(20 * Math.log10(track.volume / 100))} dB`}
       </div>
 
@@ -241,23 +241,23 @@ function MasterChain({ setMasterComp, getMasterCompReduction, getLUFS, isPlaying
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '8px 10px', borderTop: '1px solid var(--border-faint)', background: 'var(--bg-section)' }}>
-      <div style={{ fontFamily: 'var(--font-mono)', fontSize: 7, letterSpacing: '0.18em', color: 'var(--text-muted)' }}>MASTER BUS COMPRESSOR</div>
+      <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', letterSpacing: '0.18em', color: 'var(--text-muted)' }}>MASTER BUS COMPRESSOR</div>
       <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', flexWrap: 'wrap' }}>
         {knobDefs.map(({ key, label, min, max, color, unit }) => (
           <div key={key} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
             <Knob value={comp[key]} min={min} max={max} onChange={v => update(key, v)}
               label={label} size={24} color={color} showValue={false} />
-            <span style={{ fontFamily: 'var(--font-mono)', fontSize: 6, color: 'var(--text-muted)' }}>{comp[key]}{unit}</span>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(6px * var(--font-scale, 1))', color: 'var(--text-muted)' }}>{comp[key]}{unit}</span>
           </div>
         ))}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginLeft: 8 }}>
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 7, color: gr < -0.5 ? 'var(--accent-cyan)' : 'var(--text-muted)' }}>
+          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: gr < -0.5 ? 'var(--accent-cyan)' : 'var(--text-muted)' }}>
             GR: {gr.toFixed(1)} dB
           </div>
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 7, color: lufs > -9 ? 'var(--accent-orange)' : lufs > -14 ? 'var(--accent-cyan)' : 'var(--text-muted)' }}>
+          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: lufs > -9 ? 'var(--accent-orange)' : lufs > -14 ? 'var(--accent-cyan)' : 'var(--text-muted)' }}>
             LUFS: {lufs.toFixed(1)}
           </div>
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 6, color: 'var(--text-muted)' }}>
+          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(6px * var(--font-scale, 1))', color: 'var(--text-muted)' }}>
             {lufs > -9 ? 'LOUD' : lufs > -14 ? 'OK' : lufs > -23 ? 'SOFT' : 'QUIET'}
           </div>
         </div>

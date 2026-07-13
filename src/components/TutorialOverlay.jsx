@@ -472,7 +472,7 @@ export default function TutorialOverlay({ onClose }) {
                 onClick={() => jumpTo(firstIdx)}
                 style={{
                   padding: '5px 10px', border: 'none', background: 'none', cursor: 'pointer',
-                  fontFamily: 'var(--font-mono)', fontSize: 6, letterSpacing: '0.1em',
+                  fontFamily: 'var(--font-mono)', fontSize: 'calc(6px * var(--font-scale, 1))', letterSpacing: '0.1em',
                   color: isActive ? sec.color : 'var(--text-muted)',
                   borderBottom: isActive ? `2px solid ${sec.color}` : '2px solid transparent',
                   flexShrink: 0, transition: 'color 0.2s',
@@ -495,27 +495,27 @@ export default function TutorialOverlay({ onClose }) {
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               {current.emoji && (
-                <span style={{ fontSize: 14, color: sectionCfg.color }}>{current.emoji}</span>
+                <span style={{ fontSize: 'calc(14px * var(--font-scale, 1))', color: sectionCfg.color }}>{current.emoji}</span>
               )}
-              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, fontWeight: 700, letterSpacing: '0.14em', color: 'var(--text-bright)' }}>
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(10px * var(--font-scale, 1))', fontWeight: 700, letterSpacing: '0.14em', color: 'var(--text-bright)' }}>
                 {current.title}
               </span>
             </div>
-            <span style={{ fontFamily: 'var(--font-mono)', fontSize: 7, color: 'var(--text-muted)', letterSpacing: '0.1em', flexShrink: 0, marginLeft: 8 }}>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.1em', flexShrink: 0, marginLeft: 8 }}>
               {step + 1} / {STEPS.length}
             </span>
           </div>
 
           {/* Body */}
-          <p style={{ fontFamily: 'var(--font-sans)', fontSize: 12, lineHeight: 1.7, color: 'var(--text-secondary)', margin: 0, marginBottom: current.tip ? 12 : 18 }}>
+          <p style={{ fontFamily: 'var(--font-sans)', fontSize: 'calc(12px * var(--font-scale, 1))', lineHeight: 1.7, color: 'var(--text-secondary)', margin: 0, marginBottom: current.tip ? 12 : 18 }}>
             {current.body}
           </p>
 
           {/* Tip callout */}
           {current.tip && (
             <div style={{ borderLeft: `2px solid ${sectionCfg.color}`, background: `${sectionCfg.color}0e`, borderRadius: '0 3px 3px 0', padding: '7px 10px', marginBottom: 16 }}>
-              <div style={{ fontFamily: 'var(--font-mono)', fontSize: 7, color: sectionCfg.color, letterSpacing: '0.12em', marginBottom: 3 }}>TIP</div>
-              <div style={{ fontFamily: 'var(--font-sans)', fontSize: 11, lineHeight: 1.6, color: 'var(--text-secondary)' }}>{current.tip}</div>
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: sectionCfg.color, letterSpacing: '0.12em', marginBottom: 3 }}>TIP</div>
+              <div style={{ fontFamily: 'var(--font-sans)', fontSize: 'calc(11px * var(--font-scale, 1))', lineHeight: 1.6, color: 'var(--text-secondary)' }}>{current.tip}</div>
             </div>
           )}
 
@@ -541,12 +541,12 @@ export default function TutorialOverlay({ onClose }) {
 
           {/* Navigation */}
           <div style={{ display: 'flex', gap: 7 }}>
-            <button onClick={handleDone} style={{ padding: '7px 12px', borderRadius: 3, border: '1px solid var(--border-default)', background: 'none', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: 7, letterSpacing: '0.15em', cursor: 'pointer' }}>
+            <button onClick={handleDone} style={{ padding: '7px 12px', borderRadius: 3, border: '1px solid var(--border-default)', background: 'none', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', letterSpacing: '0.15em', cursor: 'pointer' }}>
               SKIP
             </button>
 
             {!isFirst && (
-              <button onClick={() => advance(-1)} style={{ padding: '7px 12px', borderRadius: 3, border: '1px solid var(--border-default)', background: 'none', color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)', fontSize: 7, letterSpacing: '0.15em', cursor: 'pointer' }}>
+              <button onClick={() => advance(-1)} style={{ padding: '7px 12px', borderRadius: 3, border: '1px solid var(--border-default)', background: 'none', color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', letterSpacing: '0.15em', cursor: 'pointer' }}>
                 ← BACK
               </button>
             )}
@@ -558,7 +558,7 @@ export default function TutorialOverlay({ onClose }) {
                 border: `1px solid ${sectionCfg.color}`,
                 background: isLast ? sectionCfg.color : `${sectionCfg.color}1a`,
                 color: isLast ? '#000' : sectionCfg.color,
-                fontFamily: 'var(--font-mono)', fontSize: 8,
+                fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))',
                 letterSpacing: '0.2em', cursor: 'pointer', fontWeight: 700,
                 transition: 'all 0.15s',
               }}
@@ -568,7 +568,7 @@ export default function TutorialOverlay({ onClose }) {
           </div>
 
           {!isFirst && !isLast && (
-            <div style={{ marginTop: 9, textAlign: 'center', fontFamily: 'var(--font-mono)', fontSize: 6, color: 'var(--text-muted)', letterSpacing: '0.1em' }}>
+            <div style={{ marginTop: 9, textAlign: 'center', fontFamily: 'var(--font-mono)', fontSize: 'calc(6px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.1em' }}>
               ← → to navigate · click any dot to jump · Esc to close
             </div>
           )}

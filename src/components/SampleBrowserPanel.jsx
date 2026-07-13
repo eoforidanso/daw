@@ -7,7 +7,7 @@ function btn(border, color, extra = {}) {
   return {
     padding: '3px 9px', borderRadius: 3, border: `1px solid ${border}`,
     background: 'none', color, fontFamily: 'var(--font-mono)',
-    fontSize: 7, letterSpacing: '0.1em', cursor: 'pointer', ...extra,
+    fontSize: 'calc(7px * var(--font-scale, 1))', letterSpacing: '0.1em', cursor: 'pointer', ...extra,
   };
 }
 
@@ -16,7 +16,7 @@ function btn(border, color, extra = {}) {
 function Waveform({ peaks, color, progress = 0 }) {
   if (!peaks?.length) return (
     <div style={{ height: 28, background: 'var(--bg-element)', borderRadius: 2, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <span style={{ fontFamily: 'var(--font-mono)', fontSize: 6, color: 'var(--text-muted)' }}>NO WAVEFORM</span>
+      <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(6px * var(--font-scale, 1))', color: 'var(--text-muted)' }}>NO WAVEFORM</span>
     </div>
   );
   const W = 240, H = 28, mid = H / 2;
@@ -66,7 +66,7 @@ function TagEditor({ tags, onUpdate }) {
             style={{
               padding: '2px 7px', borderRadius: 10, cursor: 'pointer',
               background: 'rgba(0,212,180,0.15)', border: '1px solid rgba(0,212,180,0.35)',
-              color: ACCENT, fontFamily: 'var(--font-mono)', fontSize: 6, letterSpacing: '0.08em',
+              color: ACCENT, fontFamily: 'var(--font-mono)', fontSize: 'calc(6px * var(--font-scale, 1))', letterSpacing: '0.08em',
             }}
           >
             {t} ✕
@@ -74,7 +74,7 @@ function TagEditor({ tags, onUpdate }) {
         ))}
         <button
           onClick={() => setOpen(o => !o)}
-          style={{ ...btn(open ? ACCENT : 'var(--border-faint)', open ? ACCENT : 'var(--text-muted)'), padding: '2px 7px', fontSize: 6 }}
+          style={{ ...btn(open ? ACCENT : 'var(--border-faint)', open ? ACCENT : 'var(--text-muted)'), padding: '2px 7px', fontSize: 'calc(6px * var(--font-scale, 1))' }}
         >
           + TAG
         </button>
@@ -91,7 +91,7 @@ function TagEditor({ tags, onUpdate }) {
                   background: tags.includes(t) ? 'rgba(0,212,180,0.15)' : 'var(--bg-section)',
                   border: `1px solid ${tags.includes(t) ? 'rgba(0,212,180,0.4)' : 'var(--border-faint)'}`,
                   color: tags.includes(t) ? ACCENT : 'var(--text-muted)',
-                  fontFamily: 'var(--font-mono)', fontSize: 6, letterSpacing: '0.06em',
+                  fontFamily: 'var(--font-mono)', fontSize: 'calc(6px * var(--font-scale, 1))', letterSpacing: '0.06em',
                 }}
               >
                 {t}
@@ -105,7 +105,7 @@ function TagEditor({ tags, onUpdate }) {
               onKeyDown={e => e.key === 'Enter' && addCustom()}
               placeholder="custom tag…"
               style={{
-                flex: 1, fontFamily: 'var(--font-mono)', fontSize: 7,
+                flex: 1, fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))',
                 background: 'var(--bg-section)', border: '1px solid var(--border-default)',
                 color: 'var(--text-primary)', borderRadius: 3, padding: '3px 7px', outline: 'none',
               }}
@@ -146,15 +146,15 @@ function SampleRow({ sample, tracks, playing, progress, onPreview, onStop, onDel
           width: 30, height: 30, borderRadius: 3, flexShrink: 0,
           background: color + '18', border: `1px solid ${color}44`,
           display: 'flex', alignItems: 'center', justifyContent: 'center',
-          fontFamily: 'var(--font-mono)', fontSize: 6, color, fontWeight: 700,
+          fontFamily: 'var(--font-mono)', fontSize: 'calc(6px * var(--font-scale, 1))', color, fontWeight: 700,
         }}>{sample.ext}</div>
 
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: 'var(--text-bright)', letterSpacing: '0.06em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(9px * var(--font-scale, 1))', color: 'var(--text-bright)', letterSpacing: '0.06em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {sample.name}
           </div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 1 }}>
-            <span style={{ fontFamily: 'var(--font-mono)', fontSize: 6, color: 'var(--text-muted)', letterSpacing: '0.08em' }}>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(6px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.08em' }}>
               {SampleStore.formatDuration(sample.duration)} · {SampleStore.formatSize(sample.size)}
             </span>
             {/* BPM badge */}
@@ -163,7 +163,7 @@ function SampleRow({ sample, tracks, playing, progress, onPreview, onStop, onDel
                 onClick={() => setEditBpm(e => !e)}
                 title="Click to override BPM"
                 style={{
-                  fontFamily: 'var(--font-mono)', fontSize: 6, letterSpacing: '0.08em',
+                  fontFamily: 'var(--font-mono)', fontSize: 'calc(6px * var(--font-scale, 1))', letterSpacing: '0.08em',
                   padding: '1px 5px', borderRadius: 2, cursor: 'pointer',
                   background: tempoSync && projectBpm ? 'rgba(0,212,180,0.15)' : 'var(--bg-element)',
                   color: tempoSync && projectBpm ? ACCENT : 'var(--text-muted)',
@@ -174,7 +174,7 @@ function SampleRow({ sample, tracks, playing, progress, onPreview, onStop, onDel
               </span>
             )}
             {!sbpm && (
-              <button onClick={() => setEditBpm(e => !e)} style={{ ...btn('var(--border-faint)', 'var(--text-muted)'), padding: '1px 5px', fontSize: 6 }}>
+              <button onClick={() => setEditBpm(e => !e)} style={{ ...btn('var(--border-faint)', 'var(--text-muted)'), padding: '1px 5px', fontSize: 'calc(6px * var(--font-scale, 1))' }}>
                 + BPM
               </button>
             )}
@@ -187,7 +187,7 @@ function SampleRow({ sample, tracks, playing, progress, onPreview, onStop, onDel
                 onKeyDown={e => { if (e.key === 'Enter') commitBpm(); if (e.key === 'Escape') setEditBpm(false); }}
                 placeholder="BPM e.g. 128"
                 style={{
-                  width: 80, fontFamily: 'var(--font-mono)', fontSize: 8,
+                  width: 80, fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))',
                   background: 'var(--bg-element)', border: '1px solid var(--accent-cyan)',
                   color: 'var(--text-primary)', borderRadius: 2, padding: '2px 6px', outline: 'none',
                 }}
@@ -201,7 +201,7 @@ function SampleRow({ sample, tracks, playing, progress, onPreview, onStop, onDel
         <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
           <button
             onClick={() => isPlaying ? onStop() : onPreview(sample.id, rate)}
-            style={{ ...btn(isPlaying ? ACCENT : 'var(--border-faint)', isPlaying ? ACCENT : 'var(--text-muted)'), padding: '2px 8px', fontSize: 10 }}
+            style={{ ...btn(isPlaying ? ACCENT : 'var(--border-faint)', isPlaying ? ACCENT : 'var(--text-muted)'), padding: '2px 8px', fontSize: 'calc(10px * var(--font-scale, 1))' }}
           >
             {isPlaying ? '■' : '▶'}
           </button>
@@ -212,7 +212,7 @@ function SampleRow({ sample, tracks, playing, progress, onPreview, onStop, onDel
             </>
           ) : (
             <>
-              <button onClick={() => setConfirm(true)} style={{ ...btn('var(--border-faint)', 'var(--text-muted)'), padding: '2px 6px', fontSize: 10 }}>✕</button>
+              <button onClick={() => setConfirm(true)} style={{ ...btn('var(--border-faint)', 'var(--text-muted)'), padding: '2px 6px', fontSize: 'calc(10px * var(--font-scale, 1))' }}>✕</button>
               <button onClick={() => setShowAdd(a => !a)} style={btn(showAdd ? ACCENT : 'var(--border-default)', showAdd ? ACCENT : 'var(--text-secondary)')}>+ ADD</button>
             </>
           )}
@@ -228,14 +228,14 @@ function SampleRow({ sample, tracks, playing, progress, onPreview, onStop, onDel
 
       {showAdd && (
         <div style={{ marginTop: 7, padding: '7px 9px', background: 'var(--bg-element)', borderRadius: 3, border: '1px solid var(--border-faint)' }}>
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 7, color: 'var(--text-muted)', letterSpacing: '0.14em', marginBottom: 5 }}>ADD TO TRACK</div>
+          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.14em', marginBottom: 5 }}>ADD TO TRACK</div>
           {!tracks.length ? (
-            <div style={{ fontFamily: 'var(--font-mono)', fontSize: 7, color: 'var(--text-muted)' }}>No tracks yet</div>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: 'var(--text-muted)' }}>No tracks yet</div>
           ) : (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
               {tracks.map(t => (
                 <button key={t.id} onClick={() => { onAdd(sample, t); setShowAdd(false); }}
-                  style={{ padding: '3px 9px', borderRadius: 2, cursor: 'pointer', border: `1px solid ${t.color}44`, background: t.color + '18', color: t.color, fontFamily: 'var(--font-mono)', fontSize: 7 }}>
+                  style={{ padding: '3px 9px', borderRadius: 2, cursor: 'pointer', border: `1px solid ${t.color}44`, background: t.color + '18', color: t.color, fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))' }}>
                   {t.name}
                 </button>
               ))}
@@ -346,7 +346,7 @@ export default function SampleBrowserPanel({ tracks, bpm, onAddSampleToTrack }) 
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: 'var(--bg-void)' }}>
       {/* Toolbar */}
       <div style={{ padding: '7px 12px', borderBottom: '1px solid var(--border-faint)', display: 'flex', alignItems: 'center', gap: 7, flexShrink: 0, flexWrap: 'wrap' }}>
-        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 8, letterSpacing: '0.16em', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>SAMPLES</span>
+        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', letterSpacing: '0.16em', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>SAMPLES</span>
 
         {/* Search */}
         <div style={{ flex: 1, minWidth: 120, position: 'relative' }}>
@@ -355,7 +355,7 @@ export default function SampleBrowserPanel({ tracks, bpm, onAddSampleToTrack }) 
             onChange={e => setQuery(e.target.value)}
             placeholder={aiMode ? 'AI: "punchy kick" or "dark pad loop"…' : 'Search by name or tag…'}
             style={{
-              width: '100%', fontFamily: 'var(--font-mono)', fontSize: 8,
+              width: '100%', fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))',
               background: 'var(--bg-element)', border: `1px solid ${aiMode ? 'var(--accent-purple)' : 'var(--border-default)'}`,
               color: 'var(--text-primary)', borderRadius: 3, padding: '4px 8px', outline: 'none',
             }}
@@ -387,7 +387,7 @@ export default function SampleBrowserPanel({ tracks, bpm, onAddSampleToTrack }) 
           >
             <div style={{ position: 'absolute', top: 2, left: tempoSync ? 13 : 2, width: 7, height: 7, borderRadius: '50%', background: tempoSync ? '#000' : 'var(--border-strong)', transition: 'left 0.15s' }} />
           </div>
-          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 6, color: tempoSync ? ACCENT : 'var(--text-muted)', letterSpacing: '0.1em', whiteSpace: 'nowrap' }}>
+          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(6px * var(--font-scale, 1))', color: tempoSync ? ACCENT : 'var(--text-muted)', letterSpacing: '0.1em', whiteSpace: 'nowrap' }}>
             TEMPO SYNC{tempoSync && bpm ? ` ${bpm}` : ''}
           </span>
         </label>
@@ -402,7 +402,7 @@ export default function SampleBrowserPanel({ tracks, bpm, onAddSampleToTrack }) 
       {/* AI search mode hint */}
       {aiMode && (
         <div style={{ padding: '4px 12px', background: 'rgba(155,114,255,0.06)', borderBottom: '1px solid var(--border-faint)' }}>
-          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 6, color: 'var(--accent-purple)', letterSpacing: '0.1em' }}>
+          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(6px * var(--font-scale, 1))', color: 'var(--accent-purple)', letterSpacing: '0.1em' }}>
             AI SEARCH — try: "punchy kick" · "dark 808 bass" · "bright pad loop" · "120 bpm break"
           </span>
         </div>
@@ -411,15 +411,15 @@ export default function SampleBrowserPanel({ tracks, bpm, onAddSampleToTrack }) 
       {/* List */}
       <div style={{ flex: 1, overflowY: 'auto', minHeight: 0 }}>
         {loading ? (
-          <div style={{ padding: 24, textAlign: 'center', fontFamily: 'var(--font-mono)', fontSize: 8, color: 'var(--text-muted)', letterSpacing: '0.1em' }}>Loading…</div>
+          <div style={{ padding: 24, textAlign: 'center', fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.1em' }}>Loading…</div>
         ) : visible.length === 0 ? (
           <div onClick={() => !query && fileRef.current?.click()}
             style={{ padding: '32px 24px', textAlign: 'center', cursor: query ? 'default' : 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
-            <div style={{ fontSize: 24, color: 'var(--border-strong)' }}>♬</div>
-            <div style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: 'var(--text-muted)', letterSpacing: '0.14em' }}>
+            <div style={{ fontSize: 'calc(24px * var(--font-scale, 1))', color: 'var(--border-strong)' }}>♬</div>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(9px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.14em' }}>
               {query ? (aiMode ? 'No matches — try different keywords' : 'No results') : 'No samples yet'}
             </div>
-            {!query && <div style={{ fontFamily: 'var(--font-mono)', fontSize: 7, color: 'var(--text-muted)', opacity: 0.6 }}>Click + IMPORT or drag WAV · MP3 · FLAC</div>}
+            {!query && <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: 'var(--text-muted)', opacity: 0.6 }}>Click + IMPORT or drag WAV · MP3 · FLAC</div>}
           </div>
         ) : (
           visible.map(s => (
@@ -437,7 +437,7 @@ export default function SampleBrowserPanel({ tracks, bpm, onAddSampleToTrack }) 
 
       {/* Footer */}
       {samples.length > 0 && (
-        <div style={{ padding: '4px 12px', borderTop: '1px solid var(--border-faint)', fontFamily: 'var(--font-mono)', fontSize: 6, color: 'var(--text-muted)', letterSpacing: '0.1em', flexShrink: 0 }}>
+        <div style={{ padding: '4px 12px', borderTop: '1px solid var(--border-faint)', fontFamily: 'var(--font-mono)', fontSize: 'calc(6px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.1em', flexShrink: 0 }}>
           {visible.length}/{samples.length} samples
           {tempoSync && ' · TEMPO SYNC ON'}
           {playing && ' · PLAYING'}

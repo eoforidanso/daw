@@ -51,14 +51,14 @@ export default function ArpeggiatorPanel({
   const PURPLE = 'var(--accent-purple)';
   const ORANGE = 'var(--accent-orange)';
   const mono = { fontFamily: 'var(--font-mono)' };
-  const lbl  = { ...mono, fontSize: 6, letterSpacing: '0.18em', color: 'var(--text-muted)', display: 'block', marginBottom: 5 };
+  const lbl  = { ...mono, fontSize: 'calc(6px * var(--font-scale, 1))', letterSpacing: '0.18em', color: 'var(--text-muted)', display: 'block', marginBottom: 5 };
 
   const pill = (on, color = ACCENT) => ({
     padding: '5px 10px', borderRadius: 3, cursor: 'pointer',
     border: `1px solid ${on ? color : 'var(--border-default)'}`,
     background: on ? color + '22' : 'var(--bg-element)',
     color: on ? color : 'var(--text-muted)',
-    ...mono, fontSize: 8, letterSpacing: '0.1em',
+    ...mono, fontSize: 'calc(8px * var(--font-scale, 1))', letterSpacing: '0.1em',
   });
 
   // Build preview sequence for display
@@ -90,18 +90,18 @@ export default function ArpeggiatorPanel({
             border: `2px solid ${arpEnabled ? ACCENT : 'var(--border-subtle)'}`,
             background: arpEnabled ? ACCENT + '22' : 'var(--bg-element)',
             color: arpEnabled ? ACCENT : 'var(--text-muted)',
-            ...mono, fontSize: 10, letterSpacing: '0.22em', fontWeight: 700,
+            ...mono, fontSize: 'calc(10px * var(--font-scale, 1))', letterSpacing: '0.22em', fontWeight: 700,
           }}
         >
           {arpEnabled ? '◈ ARP ON' : '◇ ARP OFF'}
         </button>
         {arpEnabled && isPlaying && (
-          <span style={{ ...mono, fontSize: 8, color: ACCENT, letterSpacing: '0.15em' }}>
+          <span style={{ ...mono, fontSize: 'calc(8px * var(--font-scale, 1))', color: ACCENT, letterSpacing: '0.15em' }}>
             ▶ PLAYING
           </span>
         )}
         {arpEnabled && !isPlaying && (
-          <span style={{ ...mono, fontSize: 7, color: 'var(--text-muted)', letterSpacing: '0.1em' }}>
+          <span style={{ ...mono, fontSize: 'calc(7px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.1em' }}>
             Press play to hear
           </span>
         )}
@@ -115,13 +115,13 @@ export default function ArpeggiatorPanel({
             <div style={{ padding: '10px 12px', borderRadius: 4, background: 'var(--bg-element)', border: `1px solid ${arpChord.length ? 'var(--accent-cyan)' : 'var(--border-faint)'}` }}>
               {arpChord.length ? (
                 <>
-                  <div style={{ ...mono, fontSize: 11, color: ACCENT, letterSpacing: '0.12em', marginBottom: 8, fontWeight: 700 }}>
+                  <div style={{ ...mono, fontSize: 'calc(11px * var(--font-scale, 1))', color: ACCENT, letterSpacing: '0.12em', marginBottom: 8, fontWeight: 700 }}>
                     {chordLabel}
                   </div>
                   <MiniPianoARP chord={arpChord} />
                 </>
               ) : (
-                <div style={{ ...mono, fontSize: 7, color: 'var(--text-muted)', letterSpacing: '0.08em', lineHeight: 1.6 }}>
+                <div style={{ ...mono, fontSize: 'calc(7px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.08em', lineHeight: 1.6 }}>
                   Go to CHORDS tab → click a chord card<br />to load it here, then enable ARP.
                 </div>
               )}
@@ -165,7 +165,7 @@ export default function ArpeggiatorPanel({
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
               <span style={lbl}>GATE</span>
-              <span style={{ ...mono, fontSize: 7, color: ACCENT }}>{Math.round(arpGate * 100)}%</span>
+              <span style={{ ...mono, fontSize: 'calc(7px * var(--font-scale, 1))', color: ACCENT }}>{Math.round(arpGate * 100)}%</span>
             </div>
             <input
               type="range" min="0.05" max="1" step="0.05" value={arpGate}
@@ -180,7 +180,7 @@ export default function ArpeggiatorPanel({
               value={arpTrackId ?? ''}
               onChange={e => setArpTrackId(+e.target.value || e.target.value)}
               style={{
-                ...mono, fontSize: 8, background: 'var(--bg-element)',
+                ...mono, fontSize: 'calc(8px * var(--font-scale, 1))', background: 'var(--bg-element)',
                 border: '1px solid var(--border-default)', color: 'var(--text-primary)',
                 borderRadius: 3, padding: '4px 8px', outline: 'none', cursor: 'pointer',
               }}
@@ -203,11 +203,11 @@ export default function ArpeggiatorPanel({
                   background: ACCENT + '18', border: `1px solid ${ACCENT}44`,
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                 }}>
-                  <span style={{ ...mono, fontSize: 7, color: ACCENT }}>
+                  <span style={{ ...mono, fontSize: 'calc(7px * var(--font-scale, 1))', color: ACCENT }}>
                     {ROOT_NAMES[pitch % 12]}{Math.floor(pitch / 12) - 1}
                   </span>
                 </div>
-                <span style={{ ...mono, fontSize: 6, color: 'var(--text-muted)' }}>{i + 1}</span>
+                <span style={{ ...mono, fontSize: 'calc(6px * var(--font-scale, 1))', color: 'var(--text-muted)' }}>{i + 1}</span>
               </div>
             ))}
           </div>

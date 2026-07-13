@@ -277,10 +277,10 @@ export default function AIAssistant({ tracks, bpm, steps, clips }) {
         display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0,
       }}>
         <div style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--accent-purple)', boxShadow: '0 0 6px var(--accent-purple)' }} />
-        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 8, letterSpacing: '0.18em', color: 'var(--text-secondary)' }}>
+        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', letterSpacing: '0.18em', color: 'var(--text-secondary)' }}>
           AI PROJECT ASSISTANT
         </span>
-        <span style={{ marginLeft: 'auto', fontFamily: 'var(--font-mono)', fontSize: 6, color: 'var(--text-muted)', letterSpacing: '0.1em' }}>
+        <span style={{ marginLeft: 'auto', fontFamily: 'var(--font-mono)', fontSize: 'calc(6px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.1em' }}>
           {(tracks ?? []).length} tracks · {bpm} BPM
         </span>
       </div>
@@ -298,7 +298,7 @@ export default function AIAssistant({ tracks, bpm, steps, clips }) {
             style={{
               padding: '3px 9px', borderRadius: 2, flexShrink: 0,
               border: '1px solid var(--border-default)', background: 'var(--bg-element)',
-              color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: 6,
+              color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: 'calc(6px * var(--font-scale, 1))',
               letterSpacing: '0.1em', cursor: typing ? 'default' : 'pointer',
               whiteSpace: 'nowrap', transition: 'all 0.1s',
               opacity: typing ? 0.4 : 1,
@@ -325,7 +325,7 @@ export default function AIAssistant({ tracks, bpm, steps, clips }) {
               background: m.role === 'user' ? 'rgba(0,212,180,0.15)' : 'rgba(155,114,255,0.15)',
               border: `1px solid ${m.role === 'user' ? 'var(--accent-cyan)' : 'var(--accent-purple)'}`,
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontFamily: 'var(--font-mono)', fontSize: 7, fontWeight: 700,
+              fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', fontWeight: 700,
               color: m.role === 'user' ? 'var(--accent-cyan)' : 'var(--accent-purple)',
             }}>
               {m.role === 'user' ? 'ME' : 'AI'}
@@ -353,7 +353,7 @@ export default function AIAssistant({ tracks, bpm, steps, clips }) {
               width: 22, height: 22, borderRadius: 11, flexShrink: 0,
               background: 'rgba(155,114,255,0.15)', border: '1px solid var(--accent-purple)',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontFamily: 'var(--font-mono)', fontSize: 7, color: 'var(--accent-purple)',
+              fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: 'var(--accent-purple)',
             }}>AI</div>
             <div style={{
               background: 'var(--bg-element)', border: '1px solid var(--border-faint)',
@@ -387,7 +387,7 @@ export default function AIAssistant({ tracks, bpm, steps, clips }) {
           rows={2}
           style={{
             flex: 1, resize: 'none',
-            fontFamily: 'var(--font-mono)', fontSize: 8,
+            fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))',
             background: 'var(--bg-element)', border: '1px solid var(--border-default)',
             color: 'var(--text-primary)', borderRadius: 3, padding: '7px 10px',
             outline: 'none', letterSpacing: '0.04em', lineHeight: 1.6,
@@ -404,7 +404,7 @@ export default function AIAssistant({ tracks, bpm, steps, clips }) {
             background: input.trim() && !typing ? 'rgba(155,114,255,0.15)' : 'none',
             color: input.trim() && !typing ? 'var(--accent-purple)' : 'var(--text-muted)',
             cursor: input.trim() && !typing ? 'pointer' : 'default',
-            fontSize: 16, transition: 'all 0.1s',
+            fontSize: 'calc(16px * var(--font-scale, 1))', transition: 'all 0.1s',
           }}
         >
           ↑

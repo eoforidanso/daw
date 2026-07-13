@@ -12,8 +12,12 @@ function ClipAudioWaveform({ waveformData, width }) {
   useEffect(() => {
     const canvas = canRef.current;
     if (!canvas || !waveformData) return;
+    const dpr = window.devicePixelRatio || 1;
+    const W = width, H = 36;
+    canvas.width  = W * dpr;
+    canvas.height = H * dpr;
     const ctx = canvas.getContext('2d');
-    const W = canvas.width, H = canvas.height;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
     ctx.strokeStyle = 'rgba(255,255,255,0.55)';
     ctx.lineWidth   = 1;
@@ -63,10 +67,10 @@ function AutoHeader({ trackId, trackColor, autoLanes, onAddLane, onRemoveLane })
             cursor: 'pointer', color: 'var(--text-muted)',
           }}
         >
-          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 7, letterSpacing: '0.12em', color: trackColor }}>
+          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', letterSpacing: '0.12em', color: trackColor }}>
             AUTO
           </span>
-          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 7, color: 'var(--text-muted)' }}>+</span>
+          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: 'var(--text-muted)' }}>+</span>
         </button>
         {open && (
           <div style={{
@@ -85,7 +89,7 @@ function AutoHeader({ trackId, trackColor, autoLanes, onAddLane, onRemoveLane })
                     padding: '5px 10px', display: 'flex', alignItems: 'center', gap: 6,
                     cursor: exists ? 'default' : 'pointer', opacity: exists ? 0.4 : 1,
                     borderBottom: '1px solid var(--border-faint)',
-                    fontFamily: 'var(--font-mono)', fontSize: 8, letterSpacing: '0.1em',
+                    fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', letterSpacing: '0.1em',
                     color: def.color,
                   }}
                   onMouseEnter={e => { if (!exists) e.currentTarget.style.background = 'var(--bg-hover)'; }}
@@ -100,12 +104,12 @@ function AutoHeader({ trackId, trackColor, autoLanes, onAddLane, onRemoveLane })
         {/* Existing lanes - close button */}
         {autoLanes.filter(l => l.trackId === trackId).map(lane => (
           <div key={lane.id} style={{ display: 'flex', alignItems: 'center', padding: '2px 8px', gap: 4 }}>
-            <span style={{ fontFamily: 'var(--font-mono)', fontSize: 7, color: AUTO_PARAMS[lane.param]?.color ?? '#fff', flex: 1 }}>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: AUTO_PARAMS[lane.param]?.color ?? '#fff', flex: 1 }}>
               {AUTO_PARAMS[lane.param]?.label ?? lane.param}
             </span>
             <button
               onClick={() => onRemoveLane(lane.id)}
-              style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: 10 }}
+              style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: 'calc(10px * var(--font-scale, 1))' }}
             >×</button>
           </div>
         ))}
@@ -253,10 +257,10 @@ export default function TrackView({
                         <div className="clip-header">
                           <span className="clip-label">{clip.name}</span>
                           {clip.frozen && (
-                            <span style={{ marginLeft: 4, fontSize: 7, color: 'var(--accent-blue)' }}>❄</span>
+                            <span style={{ marginLeft: 4, fontSize: 'calc(7px * var(--font-scale, 1))', color: 'var(--accent-blue)' }}>❄</span>
                           )}
                           {clipWarp.length > 0 && (
-                            <span style={{ marginLeft: 4, fontSize: 7, color: 'var(--accent-orange)' }}>◈{clipWarp.length}</span>
+                            <span style={{ marginLeft: 4, fontSize: 'calc(7px * var(--font-scale, 1))', color: 'var(--accent-orange)' }}>◈{clipWarp.length}</span>
                           )}
                         </div>
                         {clip.type === 'audio' && clip.waveformData && (

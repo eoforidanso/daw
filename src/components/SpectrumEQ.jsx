@@ -74,8 +74,12 @@ function SpectrumCanvas({ width, height, curveDBs }) {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    const dpr = window.devicePixelRatio || 1;
+    const W = width, H = height;
+    canvas.width  = W * dpr;
+    canvas.height = H * dpr;
     const ctx2d = canvas.getContext('2d');
-    const W = canvas.width, H = canvas.height;
+    ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     const draw = () => {
       ctx2d.clearRect(0, 0, W, H);
@@ -131,7 +135,7 @@ function SpectrumCanvas({ width, height, curveDBs }) {
       ref={canvasRef}
       width={width}
       height={height}
-      style={{ display: 'block', borderRadius: '0 0 4px 4px' }}
+      style={{ display: 'block', width, height, borderRadius: '0 0 4px 4px' }}
     />
   );
 }
@@ -275,14 +279,14 @@ function BandList({ bands, onBandChange }) {
         <div key={band.id} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 7px', background: 'var(--bg-element)', borderRadius: 3, border: `1px solid ${band.color}44` }}>
           <div style={{ width: 3, height: 28, borderRadius: 1, background: band.color, flexShrink: 0 }} />
           <div style={{ flex: 1 }}>
-            <div style={{ fontFamily: 'var(--font-mono)', fontSize: 6, color: 'var(--text-muted)', letterSpacing: '0.1em' }}>{band.label}</div>
-            <div style={{ fontFamily: 'var(--font-mono)', fontSize: 7, color: band.color }}>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(6px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.1em' }}>{band.label}</div>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: band.color }}>
               {band.freq >= 1000 ? `${(band.freq/1000).toFixed(1)}k` : band.freq}Hz
             </div>
           </div>
           {/* Gain slider */}
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
-            <span style={{ fontFamily: 'var(--font-mono)', fontSize: 6, color: band.gain !== 0 ? band.color : 'var(--text-muted)' }}>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(6px * var(--font-scale, 1))', color: band.gain !== 0 ? band.color : 'var(--text-muted)' }}>
               {band.gain > 0 ? '+' : ''}{band.gain.toFixed(1)}
             </span>
             <input
@@ -293,7 +297,7 @@ function BandList({ bands, onBandChange }) {
           </div>
           <button
             onClick={() => onBandChange(band.id, { gain: 0 })}
-            style={{ padding: '2px 5px', borderRadius: 2, cursor: 'pointer', border: '1px solid var(--border-faint)', background: 'none', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: 6 }}
+            style={{ padding: '2px 5px', borderRadius: 2, cursor: 'pointer', border: '1px solid var(--border-faint)', background: 'none', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: 'calc(6px * var(--font-scale, 1))' }}
           >0</button>
         </div>
       ))}
@@ -318,19 +322,19 @@ export default function SpectrumEQ({ compact = false }) {
     <div style={{ background: 'var(--bg-void)', borderBottom: '1px solid var(--border-faint)', flexShrink: 0 }}>
       {/* Header */}
       <div style={{ padding: '5px 14px', display: 'flex', alignItems: 'center', gap: 10, borderBottom: show ? '1px solid var(--border-faint)' : 'none' }}>
-        <button onClick={() => setShow(s => !s)} style={{ padding: '2px 8px', borderRadius: 2, cursor: 'pointer', border: '1px solid var(--border-faint)', background: 'none', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: 6, letterSpacing: '0.1em' }}>
+        <button onClick={() => setShow(s => !s)} style={{ padding: '2px 8px', borderRadius: 2, cursor: 'pointer', border: '1px solid var(--border-faint)', background: 'none', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: 'calc(6px * var(--font-scale, 1))', letterSpacing: '0.1em' }}>
           {show ? '▾' : '▸'}
         </button>
-        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 7, letterSpacing: '0.2em', color: 'var(--text-muted)' }}>MASTER EQ + SPECTRUM</span>
+        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', letterSpacing: '0.2em', color: 'var(--text-muted)' }}>MASTER EQ + SPECTRUM</span>
         {show && (
           <>
             <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10 }}>
               {bands.map(b => (
-                <div key={b.id} style={{ fontFamily: 'var(--font-mono)', fontSize: 6, color: b.gain !== 0 ? b.color : 'var(--border-strong)', transition: 'color 0.2s' }}>
+                <div key={b.id} style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(6px * var(--font-scale, 1))', color: b.gain !== 0 ? b.color : 'var(--text-muted)', transition: 'color 0.2s' }}>
                   {b.label}: {b.gain > 0 ? '+' : ''}{b.gain.toFixed(1)}
                 </div>
               ))}
-              <button onClick={resetAll} style={{ padding: '2px 8px', borderRadius: 2, cursor: 'pointer', border: '1px solid var(--border-faint)', background: 'none', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: 6 }}>FLAT</button>
+              <button onClick={resetAll} style={{ padding: '2px 8px', borderRadius: 2, cursor: 'pointer', border: '1px solid var(--border-faint)', background: 'none', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: 'calc(6px * var(--font-scale, 1))' }}>FLAT</button>
             </div>
           </>
         )}

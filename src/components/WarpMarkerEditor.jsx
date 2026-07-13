@@ -68,7 +68,7 @@ function WarpMarkerPin({ marker, clipDurationBeats, audioBuffer, onUpdate, onDel
       {/* Beat label */}
       <div style={{
         position: 'absolute', left: 8, top: 2,
-        fontFamily: 'var(--font-mono)', fontSize: 6,
+        fontFamily: 'var(--font-mono)', fontSize: 'calc(6px * var(--font-scale, 1))',
         color, letterSpacing: '0.05em', whiteSpace: 'nowrap',
         pointerEvents: 'none',
       }}>
@@ -114,7 +114,7 @@ export function WarpPanel({ selectedClip, markers = [], onAdd, onUpdate, onDelet
   if (!selectedClip) {
     return (
       <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg-void)' }}>
-        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: 'var(--text-muted)', letterSpacing: '0.18em' }}>
+        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.18em' }}>
           SELECT AN AUDIO CLIP TO EDIT WARP MARKERS
         </span>
       </div>
@@ -128,8 +128,8 @@ export function WarpPanel({ selectedClip, markers = [], onAdd, onUpdate, onDelet
       {/* Header */}
       <div style={{ padding: '7px 14px', borderBottom: '1px solid var(--border-faint)', display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0 }}>
         <div>
-          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, letterSpacing: '0.22em', color: 'var(--accent-orange)' }}>WARP</span>
-          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 7, color: 'var(--text-muted)', marginLeft: 8, letterSpacing: '0.12em' }}>
+          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(10px * var(--font-scale, 1))', letterSpacing: '0.22em', color: 'var(--accent-orange)' }}>WARP</span>
+          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: 'var(--text-muted)', marginLeft: 8, letterSpacing: '0.12em' }}>
             {selectedClip.name} — {clipMarkers.length} MARKER{clipMarkers.length !== 1 ? 'S' : ''}
           </span>
         </div>
@@ -139,7 +139,7 @@ export function WarpPanel({ selectedClip, markers = [], onAdd, onUpdate, onDelet
             style={{
               padding: '4px 12px', borderRadius: 3,
               border: '1px solid var(--border-strong)', background: 'var(--bg-element)',
-              color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)', fontSize: 8,
+              color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))',
               letterSpacing: '0.15em', cursor: 'pointer',
             }}
           >
@@ -150,7 +150,7 @@ export function WarpPanel({ selectedClip, markers = [], onAdd, onUpdate, onDelet
             style={{
               padding: '4px 12px', borderRadius: 3,
               border: '1px solid var(--border-strong)', background: 'var(--bg-element)',
-              color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)', fontSize: 8,
+              color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))',
               letterSpacing: '0.15em', cursor: 'pointer',
             }}
           >
@@ -162,7 +162,7 @@ export function WarpPanel({ selectedClip, markers = [], onAdd, onUpdate, onDelet
       {/* Marker list */}
       <div style={{ flex: 1, overflowY: 'auto', padding: '8px 14px' }}>
         {clipMarkers.length === 0 ? (
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: 'var(--text-muted)', letterSpacing: '0.12em', padding: '12px 0' }}>
+          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.12em', padding: '12px 0' }}>
             Click on an audio clip in the arrangement to add warp markers.
             Drag markers to realign audio to the beat grid.
           </div>
@@ -173,23 +173,23 @@ export function WarpPanel({ selectedClip, markers = [], onAdd, onUpdate, onDelet
                 display: 'flex', alignItems: 'center', gap: 12, padding: '5px 10px',
                 background: 'var(--bg-element)', border: '1px solid var(--border-faint)', borderRadius: 3,
               }}>
-                <span style={{ fontFamily: 'var(--font-mono)', fontSize: 7, color: 'var(--text-muted)', width: 20 }}>
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: 'var(--text-muted)', width: 20 }}>
                   #{i + 1}
                 </span>
                 <div style={{ flex: 1 }}>
-                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: 'var(--accent-orange)' }}>
+                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', color: 'var(--accent-orange)' }}>
                     Beat {m.beatTime.toFixed(3)}
                   </div>
-                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: 7, color: 'var(--text-muted)' }}>
+                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: 'var(--text-muted)' }}>
                     Audio {fmtSec(m.audioTime)}
                   </div>
                 </div>
-                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 7, color: 'var(--text-muted)' }}>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: 'var(--text-muted)' }}>
                   {i > 0 ? `Δ${(m.beatTime - clipMarkers[i - 1]?.beatTime).toFixed(2)}b` : 'START'}
                 </div>
                 <button
                   onClick={() => onDelete(selectedClip.id, m.id)}
-                  style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: 12, lineHeight: 1, padding: 0 }}
+                  style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: 'calc(12px * var(--font-scale, 1))', lineHeight: 1, padding: 0 }}
                 >
                   ✕
                 </button>

@@ -12,8 +12,7 @@ const Icon = ({ d, w = 11, h = 11 }) => (
   <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`}><path d={d} fill="currentColor"/></svg>
 );
 
-export default function TransportBar({ isPlaying, onPlayToggle, bpm, onBpmChange, onProjectOpen, onVersionOpen, onTutorialOpen, onExportOpen, onStemExport, projectName, lastSaved, autoRecording, onAutoRecordToggle }) {
-  const [isRecording, setIsRecording] = useState(false);
+export default function TransportBar({ isPlaying, onPlayToggle, isRecording, bpm, onBpmChange, onProjectOpen, onVersionOpen, onTutorialOpen, onExportOpen, onStemExport, projectName, lastSaved, autoRecording, onAutoRecordToggle, highVis, onHighVisToggle }) {
   const [isLooping, setIsLooping] = useState(true);
   const [isMetronome, setIsMetronome] = useState(false);
   const [masterVol, setMasterVol] = useState(75);
@@ -88,17 +87,17 @@ export default function TransportBar({ isPlaying, onPlayToggle, bpm, onBpmChange
             ? <Icon d="M2 1h3v9H2zm4 0h3v9H6z" />
             : <Icon d="M2 1l8 4.5L2 10z" />}
         </button>
-        <button className={`transport-btn record-btn ${isRecording ? 'active' : ''}`} onClick={() => setIsRecording(r => !r)} title="Record">
+        <button className={`transport-btn record-btn ${isRecording ? 'active' : ''}`} onClick={() => { if (!isPlaying) onPlayToggle(); }} title="Record (arm a track with its R button first)">
           <svg width="11" height="11" viewBox="0 0 11 11"><circle cx="5.5" cy="5.5" r="4" fill="currentColor"/></svg>
         </button>
         <button
           className={`transport-btn ${autoRecording ? 'active' : ''}`}
           onClick={onAutoRecordToggle}
           title="Automation Record — records knob/fader moves as automation while playing"
-          style={{ fontSize: 6, fontFamily: 'var(--font-mono)', letterSpacing: '0.05em', color: autoRecording ? '#ff6bcc' : undefined, border: autoRecording ? '1px solid #ff6bcc' : undefined, background: autoRecording ? 'rgba(255,107,204,0.15)' : undefined }}
+          style={{ fontSize: 'calc(6px * var(--font-scale, 1))', fontFamily: 'var(--font-mono)', letterSpacing: '0.05em', color: autoRecording ? '#ff6bcc' : undefined, border: autoRecording ? '1px solid #ff6bcc' : undefined, background: autoRecording ? 'rgba(255,107,204,0.15)' : undefined }}
         >A·REC</button>
-        <button className={`transport-btn ${isLooping ? 'active' : ''}`} onClick={() => setIsLooping(l => !l)} title="Loop" style={{ fontSize: 14 }}>↺</button>
-        <button className={`transport-btn ${isMetronome ? 'active' : ''}`} onClick={() => setIsMetronome(m => !m)} title="Metronome" style={{ fontSize: 12 }}>♩</button>
+        <button className={`transport-btn ${isLooping ? 'active' : ''}`} onClick={() => setIsLooping(l => !l)} title="Loop" style={{ fontSize: 'calc(14px * var(--font-scale, 1))' }}>↺</button>
+        <button className={`transport-btn ${isMetronome ? 'active' : ''}`} onClick={() => setIsMetronome(m => !m)} title="Metronome" style={{ fontSize: 'calc(12px * var(--font-scale, 1))' }}>♩</button>
       </div>
 
       <div className="transport-divider"/>
@@ -124,7 +123,7 @@ export default function TransportBar({ isPlaying, onPlayToggle, bpm, onBpmChange
 
       <div style={{ display: 'flex', gap: 4 }}>
         {['4/4','3/4','6/8'].map(ts => (
-          <button key={ts} className="time-sig" style={{ fontSize: 9 }}>{ts}</button>
+          <button key={ts} className="time-sig" style={{ fontSize: 'calc(9px * var(--font-scale, 1))' }}>{ts}</button>
         ))}
       </div>
 
@@ -133,7 +132,7 @@ export default function TransportBar({ isPlaying, onPlayToggle, bpm, onBpmChange
         {lastSaved && (
           <div style={{
             display: 'flex', alignItems: 'center', gap: 4,
-            fontFamily: 'var(--font-mono)', fontSize: 7, letterSpacing: '0.12em',
+            fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', letterSpacing: '0.12em',
             color: savedFlash ? 'var(--accent-cyan)' : 'var(--text-muted)',
             transition: 'color 0.6s',
           }}>
@@ -145,7 +144,7 @@ export default function TransportBar({ isPlaying, onPlayToggle, bpm, onBpmChange
         {/* Stem export */}
         {onStemExport && (
           <button onClick={onStemExport} title="Export each track as a separate WAV stem"
-            style={{ height: 26, borderRadius: 3, padding: '0 7px', border: '1px solid var(--border-default)', background: 'none', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4, fontFamily: 'var(--font-mono)', fontSize: 7, letterSpacing: '0.1em', transition: 'all 0.1s' }}
+            style={{ height: 26, borderRadius: 3, padding: '0 7px', border: '1px solid var(--border-default)', background: 'none', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4, fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', letterSpacing: '0.1em', transition: 'all 0.1s' }}
             onMouseEnter={e => { e.currentTarget.style.borderColor = '#c8a06e'; e.currentTarget.style.color = '#c8a06e'; }}
             onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--border-default)'; e.currentTarget.style.color = 'var(--text-muted)'; }}>
             ↓ STEMS
@@ -161,7 +160,7 @@ export default function TransportBar({ isPlaying, onPlayToggle, bpm, onBpmChange
             border: '1px solid var(--border-default)', background: 'none',
             color: 'var(--text-muted)', cursor: 'pointer',
             display: 'flex', alignItems: 'center', gap: 4,
-            fontFamily: 'var(--font-mono)', fontSize: 7, letterSpacing: '0.12em',
+            fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', letterSpacing: '0.12em',
             transition: 'all 0.1s',
           }}
           onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--accent-cyan)'; e.currentTarget.style.color = 'var(--accent-cyan)'; }}
@@ -179,7 +178,7 @@ export default function TransportBar({ isPlaying, onPlayToggle, bpm, onBpmChange
             border: '1px solid var(--border-default)', background: 'none',
             color: 'var(--text-muted)', cursor: 'pointer',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: 12, transition: 'all 0.1s',
+            fontSize: 'calc(12px * var(--font-scale, 1))', transition: 'all 0.1s',
           }}
           onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--accent-purple)'; e.currentTarget.style.color = 'var(--accent-purple)'; }}
           onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--border-default)'; e.currentTarget.style.color = 'var(--text-muted)'; }}
@@ -198,8 +197,8 @@ export default function TransportBar({ isPlaying, onPlayToggle, bpm, onBpmChange
           onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--accent-cyan)'; }}
           onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--border-default)'; }}
         >
-          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 8, letterSpacing: '0.08em', color: 'var(--text-muted)' }}>PROJECT</span>
-          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9, letterSpacing: '0.06em', color: 'var(--text-bright)', maxWidth: 100, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', letterSpacing: '0.08em', color: 'var(--text-muted)' }}>PROJECT</span>
+          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(9px * var(--font-scale, 1))', letterSpacing: '0.06em', color: 'var(--text-bright)', maxWidth: 100, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {projectName ?? 'Untitled'}
           </span>
         </button>
@@ -214,6 +213,24 @@ export default function TransportBar({ isPlaying, onPlayToggle, bpm, onBpmChange
         <div className="cpu-display">CPU 12%</div>
 
         <button
+          onClick={onHighVisToggle}
+          title="Toggle High Visibility Mode"
+          style={{
+            width: 22, height: 22, borderRadius: '50%',
+            border: `1px solid ${highVis ? 'var(--accent-cyan)' : 'var(--border-default)'}`,
+            background: highVis ? 'var(--accent-cyan)' : 'none',
+            color: highVis ? '#000' : 'var(--text-muted)', cursor: 'pointer',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            fontSize: 'calc(11px * var(--font-scale, 1))',
+            transition: 'all 0.1s', flexShrink: 0,
+          }}
+          onMouseEnter={e => { if (!highVis) { e.currentTarget.style.borderColor = 'var(--accent-cyan)'; e.currentTarget.style.color = 'var(--accent-cyan)'; } }}
+          onMouseLeave={e => { if (!highVis) { e.currentTarget.style.borderColor = 'var(--border-default)'; e.currentTarget.style.color = 'var(--text-muted)'; } }}
+        >
+          ◐
+        </button>
+
+        <button
           onClick={onTutorialOpen}
           title="Open Tutorial"
           style={{
@@ -221,7 +238,7 @@ export default function TransportBar({ isPlaying, onPlayToggle, bpm, onBpmChange
             border: '1px solid var(--border-default)', background: 'none',
             color: 'var(--text-muted)', cursor: 'pointer',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontFamily: 'var(--font-mono)', fontSize: 9, fontWeight: 700,
+            fontFamily: 'var(--font-mono)', fontSize: 'calc(9px * var(--font-scale, 1))', fontWeight: 700,
             letterSpacing: 0, transition: 'all 0.1s', flexShrink: 0,
           }}
           onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--accent-cyan)'; e.currentTarget.style.color = 'var(--accent-cyan)'; }}

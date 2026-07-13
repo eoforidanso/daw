@@ -195,14 +195,14 @@ function Pill({ active, color = AMA_TEAL, onClick, children }) {
       border: `1px solid ${active ? color : 'var(--border-subtle)'}`,
       background: active ? `${color}22` : 'var(--bg-element)',
       color: active ? color : 'var(--text-muted)',
-      fontFamily: 'var(--font-mono)', fontSize: 8, flexShrink: 0,
+      fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', flexShrink: 0,
     }}>{children}</button>
   );
 }
 
 function SLabel({ children }) {
   return (
-    <div style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: 'var(--text-muted)', letterSpacing: '0.12em', marginBottom: 5 }}>
+    <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.12em', marginBottom: 5 }}>
       {children}
     </div>
   );
@@ -262,16 +262,16 @@ export default function AmapianoPanel({ tracks, arpChord, onStepsChange, onBpmCh
 
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, letterSpacing: '0.18em', color: AMA_TEAL }}>AMAPIANO</span>
-        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 7, color: 'var(--text-muted)', background: 'var(--bg-element)', padding: '1px 8px', borderRadius: 3, border: '1px solid var(--border-subtle)' }}>
+        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(10px * var(--font-scale, 1))', letterSpacing: '0.18em', color: AMA_TEAL }}>AMAPIANO</span>
+        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: 'var(--text-muted)', background: 'var(--bg-element)', padding: '1px 8px', borderRadius: 3, border: '1px solid var(--border-subtle)' }}>
           South African — sgubhu kick · log drum bass · piano stabs · flute
         </span>
         {seed && (
-          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: AMA_TEAL, background: `${AMA_TEAL}18`, padding: '1px 7px', borderRadius: 3, border: `1px solid ${AMA_TEAL}44` }}>
+          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', color: AMA_TEAL, background: `${AMA_TEAL}18`, padding: '1px 7px', borderRadius: 3, border: `1px solid ${AMA_TEAL}44` }}>
             {key}m · {prog} · {seed.variant.bpm} BPM
           </span>
         )}
-        {inserted && <span style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: '#00ff88' }}>✓ INSERTED</span>}
+        {inserted && <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', color: '#00ff88' }}>✓ INSERTED</span>}
       </div>
 
       {/* Key */}
@@ -304,7 +304,7 @@ export default function AmapianoPanel({ tracks, arpChord, onStepsChange, onBpmCh
 
       {/* Layers + Generate */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: 'var(--text-muted)', letterSpacing: '0.1em' }}>LAYERS</span>
+        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.1em' }}>LAYERS</span>
         {[['drums','DRUMS'],['bass','+LOG DRUM'],['+piano','+PIANO'],['full','FULL']].map(([v, l]) => (
           <Pill key={v} active={complexity === v} color={AMA_TEAL} onClick={() => setComplexity(v)}>{l}</Pill>
         ))}
@@ -313,7 +313,7 @@ export default function AmapianoPanel({ tracks, arpChord, onStepsChange, onBpmCh
           style={{
             marginLeft: 'auto', height: 28, padding: '0 20px', borderRadius: 4, cursor: 'pointer',
             border: `1px solid ${AMA_TEAL}`, background: `${AMA_TEAL}22`,
-            color: AMA_TEAL, fontFamily: 'var(--font-mono)', fontSize: 10,
+            color: AMA_TEAL, fontFamily: 'var(--font-mono)', fontSize: 'calc(10px * var(--font-scale, 1))',
             letterSpacing: '0.08em', fontWeight: 600,
           }}
         >
@@ -332,7 +332,7 @@ export default function AmapianoPanel({ tracks, arpChord, onStepsChange, onBpmCh
               <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
                 {ROW_ORDER.map(row => (
                   <div key={row} style={{ display: 'flex', gap: 2, alignItems: 'center' }}>
-                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: 7, color: ROW_COLORS[row], width: 46, flexShrink: 0 }}>{row}</span>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: ROW_COLORS[row], width: 46, flexShrink: 0 }}>{row}</span>
                     {(seed.variant.steps[row] ?? Array(16).fill(false)).map((on, i) => (
                       <div key={i} style={{
                         width: 10, height: 10, borderRadius: 2, flexShrink: 0,
@@ -353,7 +353,7 @@ export default function AmapianoPanel({ tracks, arpChord, onStepsChange, onBpmCh
               <div style={{ display: 'flex', gap: 8 }}>
                 {seed.voicings.map((chord, ci) => (
                   <div key={ci} style={{ display: 'flex', flexDirection: 'column', gap: 2, alignItems: 'center' }}>
-                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: 7, color: AMA_TEAL, marginBottom: 2 }}>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: AMA_TEAL, marginBottom: 2 }}>
                       {seed.progDegrees[ci]}
                     </span>
                     {chord.map((pitch, pi) => (
@@ -361,7 +361,7 @@ export default function AmapianoPanel({ tracks, arpChord, onStepsChange, onBpmCh
                         padding: '1px 5px', borderRadius: 2,
                         background: pi === 3 ? `${AMA_TEAL}44` : `${AMA_TEAL}18`,
                         border: `1px solid ${pi === 3 ? AMA_TEAL : AMA_TEAL + '55'}`,
-                        fontFamily: 'var(--font-mono)', fontSize: 7,
+                        fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))',
                         color: pi === 3 ? AMA_TEAL : AMA_TEAL + 'cc',
                       }}>
                         {pitchName(pitch)}{pi === 3 ? ' 7' : ''}
@@ -381,7 +381,7 @@ export default function AmapianoPanel({ tracks, arpChord, onStepsChange, onBpmCh
                     <div key={i} style={{
                       padding: '2px 4px', borderRadius: 2,
                       background: 'rgba(255,107,53,0.18)', border: '1px solid #ff6b35',
-                      fontFamily: 'var(--font-mono)', fontSize: 7, color: '#ff6b35',
+                      fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: '#ff6b35',
                     }}>{pitchName(n.pitch)}</div>
                   ))}
                 </div>
@@ -421,7 +421,7 @@ export default function AmapianoPanel({ tracks, arpChord, onStepsChange, onBpmCh
                     });
                   })()}
                 </div>
-                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 7, color: 'var(--text-muted)', marginTop: 3 }}>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: 'var(--text-muted)', marginTop: 3 }}>
                   <span style={{ color: AMA_TEAL }}>■</span> = offbeat stab  <span style={{ color: 'var(--border-subtle)', marginLeft: 6 }}>|</span> dashed = "and" positions
                 </div>
               </div>
@@ -435,7 +435,7 @@ export default function AmapianoPanel({ tracks, arpChord, onStepsChange, onBpmCh
               border: `1px solid ${inserted ? '#00ff88' : 'var(--accent-purple)'}`,
               background: inserted ? 'rgba(0,255,136,0.12)' : 'rgba(138,43,226,0.15)',
               color: inserted ? '#00ff88' : 'var(--accent-purple)',
-              fontFamily: 'var(--font-mono)', fontSize: 10, letterSpacing: '0.08em', fontWeight: 600,
+              fontFamily: 'var(--font-mono)', fontSize: 'calc(10px * var(--font-scale, 1))', letterSpacing: '0.08em', fontWeight: 600,
             }}
           >
             {inserted ? '✓ INSERTED' : '▶ INSERT INTO TRACKS'}

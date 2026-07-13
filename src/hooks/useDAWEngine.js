@@ -693,8 +693,8 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
     const ctx = engine.ctx;
     try {
       const instance = pluginRegistry.instantiate(pluginId, ctx);
-      // Connect: plugin input ← masterGain (simplified routing; real insert would wrap bus)
-      // For now we wire into the master chain externally as a monitor send
+      // Wire the plugin into the track's real signal chain (eqHigh → inserts → plugins → fader)
+      engine.getBus(trackId)?.addPlugin(instance);
       setPluginInstances(prev => ({
         ...prev,
         [trackId]: [...(prev[trackId] ?? []), instance],
@@ -703,10 +703,9 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
   }, []);
 
   const removePlugin = useCallback((trackId, instanceId) => {
+    engine.getBus(trackId)?.removePlugin(instanceId);
     setPluginInstances(prev => {
       const list = (prev[trackId] ?? []);
-      const inst = list.find(i => i.instanceId === instanceId);
-      if (inst) { try { inst.node.destroy(); } catch {} }
       return { ...prev, [trackId]: list.filter(i => i.instanceId !== instanceId) };
     });
   }, []);
@@ -717,7 +716,7 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
       for (const trackId of Object.keys(next)) {
         next[trackId] = next[trackId].map(inst => {
           if (inst.instanceId !== instanceId) return inst;
-          inst.node.setParam(key, value);
+          try { inst.node.setParam(key, value); } catch (e) { console.warn('Plugin setParam failed:', e.message); }
           return { ...inst, params: { ...inst.params, [key]: value } };
         });
       }

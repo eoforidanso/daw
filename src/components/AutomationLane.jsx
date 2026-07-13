@@ -105,7 +105,7 @@ export default function AutomationLane({ lane, onAdd, onUpdate, onRemove }) {
       {/* param label */}
       <div style={{
         position: 'absolute', left: 4, top: 2,
-        fontFamily: 'var(--font-mono)', fontSize: 7,
+        fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))',
         color, letterSpacing: '0.12em', pointerEvents: 'none',
       }}>
         {def.label}

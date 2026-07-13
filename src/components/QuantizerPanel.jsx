@@ -5,8 +5,8 @@ function Slider({ label, min, max, value, step = 1, onChange, color = 'var(--acc
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 7, color: 'var(--text-muted)', letterSpacing: '0.12em' }}>{label}</span>
-        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color }}>{value}{unit}</span>
+        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.12em' }}>{label}</span>
+        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', color }}>{value}{unit}</span>
       </div>
       <input type="range" min={min} max={max} step={step} value={value}
         onChange={e => onChange(Number(e.target.value))}
@@ -75,9 +75,9 @@ export default function QuantizerPanel({ clips, onQuantize, onHumanize }) {
     <div style={{ height: '100%', display: 'flex', background: 'var(--bg-void)', overflow: 'hidden' }}>
       {/* Left sidebar: clip picker */}
       <div style={{ width: 160, flexShrink: 0, borderRight: '1px solid var(--border-faint)', overflowY: 'auto', padding: '8px 0' }}>
-        <div style={{ fontFamily: 'var(--font-mono)', fontSize: 7, letterSpacing: '0.18em', color: 'var(--text-muted)', padding: '0 10px 8px' }}>MIDI CLIPS</div>
+        <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', letterSpacing: '0.18em', color: 'var(--text-muted)', padding: '0 10px 8px' }}>MIDI CLIPS</div>
         {midiClips.length === 0 ? (
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 7, color: 'var(--text-muted)', padding: '8px 10px' }}>No MIDI clips with notes.</div>
+          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: 'var(--text-muted)', padding: '8px 10px' }}>No MIDI clips with notes.</div>
         ) : midiClips.map(clip => (
           <div key={clip.id} onClick={() => setTarget(clip.id)} style={{
             padding: '6px 10px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6,
@@ -90,8 +90,8 @@ export default function QuantizerPanel({ clips, onQuantize, onHumanize }) {
           >
             <div style={{ width: 6, height: 6, borderRadius: 1, background: clip.color, flexShrink: 0 }} />
             <div>
-              <div style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: 'var(--text-primary)', letterSpacing: '0.08em' }}>{clip.name}</div>
-              <div style={{ fontFamily: 'var(--font-mono)', fontSize: 7, color: 'var(--text-muted)' }}>{clip.notes?.length ?? 0} notes</div>
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', color: 'var(--text-primary)', letterSpacing: '0.08em' }}>{clip.name}</div>
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: 'var(--text-muted)' }}>{clip.notes?.length ?? 0} notes</div>
             </div>
           </div>
         ))}
@@ -104,13 +104,13 @@ export default function QuantizerPanel({ clips, onQuantize, onHumanize }) {
           {[['quantize', 'QUANTIZE'], ['humanize', 'HUMANIZE'], ['articulate', 'ARTICULATE']].map(([id, label]) => (
             <button key={id} onClick={() => setActiveTab(id)} style={{
               padding: '7px 16px', background: 'none', border: 'none',
-              fontFamily: 'var(--font-mono)', fontSize: 8, letterSpacing: '0.18em', cursor: 'pointer',
+              fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', letterSpacing: '0.18em', cursor: 'pointer',
               color: activeTab === id ? 'var(--accent-cyan)' : 'var(--text-muted)',
               borderBottom: `2px solid ${activeTab === id ? 'var(--accent-cyan)' : 'transparent'}`,
             }}>{label}</button>
           ))}
           {flash && (
-            <div style={{ marginLeft: 'auto', padding: '6px 14px', fontFamily: 'var(--font-mono)', fontSize: 8, color: 'var(--accent-cyan)', letterSpacing: '0.1em', alignSelf: 'center' }}>
+            <div style={{ marginLeft: 'auto', padding: '6px 14px', fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', color: 'var(--accent-cyan)', letterSpacing: '0.1em', alignSelf: 'center' }}>
               {flash}
             </div>
           )}
@@ -122,12 +122,12 @@ export default function QuantizerPanel({ clips, onQuantize, onHumanize }) {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               {/* Grid */}
               <div>
-                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 7, letterSpacing: '0.18em', color: 'var(--text-muted)', marginBottom: 8 }}>GRID</div>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', letterSpacing: '0.18em', color: 'var(--text-muted)', marginBottom: 8 }}>GRID</div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
                   {GRIDS.map(g => (
                     <button key={g.id} onClick={() => setGridId(g.id)} style={{
                       padding: '5px 12px', borderRadius: 3,
-                      fontFamily: 'var(--font-mono)', fontSize: 9, letterSpacing: '0.08em', cursor: 'pointer',
+                      fontFamily: 'var(--font-mono)', fontSize: 'calc(9px * var(--font-scale, 1))', letterSpacing: '0.08em', cursor: 'pointer',
                       border: `1px solid ${gridId === g.id ? 'var(--accent-cyan)' : 'var(--border-default)'}`,
                       background: gridId === g.id ? 'rgba(0,212,180,0.15)' : 'var(--bg-element)',
                       color: gridId === g.id ? 'var(--accent-cyan)' : 'var(--text-secondary)',
@@ -150,7 +150,7 @@ export default function QuantizerPanel({ clips, onQuantize, onHumanize }) {
               <div style={{ display: 'flex', gap: 10 }}>
                 <button onClick={() => setQuantEnd(v => !v)} style={{
                   padding: '4px 10px', borderRadius: 2,
-                  fontFamily: 'var(--font-mono)', fontSize: 7, letterSpacing: '0.1em', cursor: 'pointer',
+                  fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', letterSpacing: '0.1em', cursor: 'pointer',
                   border: `1px solid ${quantizeEnd ? 'var(--accent-purple)' : 'var(--border-default)'}`,
                   background: quantizeEnd ? 'rgba(155,114,255,0.15)' : 'var(--bg-element)',
                   color: quantizeEnd ? 'var(--accent-purple)' : 'var(--text-muted)',
@@ -161,7 +161,7 @@ export default function QuantizerPanel({ clips, onQuantize, onHumanize }) {
               <button onClick={doQuantize} disabled={!targetClip} style={{
                 alignSelf: 'flex-start', padding: '8px 24px', borderRadius: 4,
                 border: '1px solid var(--accent-cyan)', background: 'rgba(0,212,180,0.12)',
-                color: 'var(--accent-cyan)', fontFamily: 'var(--font-mono)', fontSize: 9,
+                color: 'var(--accent-cyan)', fontFamily: 'var(--font-mono)', fontSize: 'calc(9px * var(--font-scale, 1))',
                 letterSpacing: '0.2em', cursor: targetClip ? 'pointer' : 'not-allowed',
                 opacity: targetClip ? 1 : 0.4,
               }}>
@@ -178,7 +178,7 @@ export default function QuantizerPanel({ clips, onQuantize, onHumanize }) {
               <button onClick={doHumanize} disabled={!targetClip} style={{
                 alignSelf: 'flex-start', padding: '8px 24px', borderRadius: 4,
                 border: '1px solid var(--accent-orange)', background: 'rgba(255,107,53,0.12)',
-                color: 'var(--accent-orange)', fontFamily: 'var(--font-mono)', fontSize: 9,
+                color: 'var(--accent-orange)', fontFamily: 'var(--font-mono)', fontSize: 'calc(9px * var(--font-scale, 1))',
                 letterSpacing: '0.2em', cursor: targetClip ? 'pointer' : 'not-allowed',
                 opacity: targetClip ? 1 : 0.4,
               }}>HUMANIZE</button>
@@ -200,8 +200,8 @@ export default function QuantizerPanel({ clips, onQuantize, onHumanize }) {
                   onMouseEnter={e => { if (targetClip) e.currentTarget.style.background = `${a.color}18`; }}
                   onMouseLeave={e => { e.currentTarget.style.background = `${a.color}0a`; }}
                 >
-                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: 9, letterSpacing: '0.18em', color: a.color, marginBottom: 6 }}>{a.label}</div>
-                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: 7, color: 'var(--text-muted)', letterSpacing: '0.08em' }}>{a.desc}</div>
+                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(9px * var(--font-scale, 1))', letterSpacing: '0.18em', color: a.color, marginBottom: 6 }}>{a.label}</div>
+                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.08em' }}>{a.desc}</div>
                 </div>
               ))}
             </div>

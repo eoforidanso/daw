@@ -7,7 +7,7 @@ function btn(border, color, extra = {}) {
   return {
     padding: '4px 12px', borderRadius: 3,
     border: `1px solid ${border}`, background: 'none',
-    color, fontFamily: 'var(--font-mono)', fontSize: 7,
+    color, fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))',
     letterSpacing: '0.12em', cursor: 'pointer', ...extra,
   };
 }
@@ -49,23 +49,23 @@ function VersionRow({ v, isCurrent, onRestore, onDelete, onRename }) {
             onBlur={commitRename}
             onKeyDown={e => { if (e.key === 'Enter') commitRename(); if (e.key === 'Escape') setEditing(false); }}
             style={{
-              fontFamily: 'var(--font-mono)', fontSize: 9, color: 'var(--text-bright)',
+              fontFamily: 'var(--font-mono)', fontSize: 'calc(9px * var(--font-scale, 1))', color: 'var(--text-bright)',
               background: 'var(--bg-element)', border: '1px solid var(--accent-purple)',
               borderRadius: 2, padding: '2px 6px', width: '100%', outline: 'none',
             }}
           />
         ) : (
           <div
-            style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: isCurrent ? 'var(--text-bright)' : 'var(--text-primary)', letterSpacing: '0.06em', cursor: 'text' }}
+            style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(9px * var(--font-scale, 1))', color: isCurrent ? 'var(--text-bright)' : 'var(--text-primary)', letterSpacing: '0.06em', cursor: 'text' }}
             onDoubleClick={() => setEditing(true)}
             title="Double-click to rename"
           >
             {v.label}
-            {isCurrent && <span style={{ marginLeft: 6, fontSize: 6, letterSpacing: '0.15em', color: ACCENT, verticalAlign: 'middle' }}>CURRENT</span>}
+            {isCurrent && <span style={{ marginLeft: 6, fontSize: 'calc(6px * var(--font-scale, 1))', letterSpacing: '0.15em', color: ACCENT, verticalAlign: 'middle' }}>CURRENT</span>}
           </div>
         )}
 
-        <div style={{ fontFamily: 'var(--font-mono)', fontSize: 6, color: 'var(--text-muted)', letterSpacing: '0.08em', marginTop: 2 }}>
+        <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(6px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.08em', marginTop: 2 }}>
           {v.projectName} · {v.bpm} BPM · {v.trackCount} tracks · {v.clipCount} clips · {VersionHistory.relativeTime(v.savedAt)}
         </div>
 
@@ -154,10 +154,10 @@ export default function VersionHistoryModal({ onClose, onRestore, onSnapshot, cu
         <div style={{ padding: '16px 20px 13px', borderBottom: '1px solid var(--border-faint)', flexShrink: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div>
-              <div style={{ fontFamily: 'var(--font-mono)', fontSize: 7, letterSpacing: '0.35em', color: 'var(--text-muted)', marginBottom: 4 }}>
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', letterSpacing: '0.35em', color: 'var(--text-muted)', marginBottom: 4 }}>
                 VOID STATION
               </div>
-              <div style={{ fontFamily: 'var(--font-mono)', fontSize: 13, letterSpacing: '0.18em', color: 'var(--text-bright)', fontWeight: 700 }}>
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(13px * var(--font-scale, 1))', letterSpacing: '0.18em', color: 'var(--text-bright)', fontWeight: 700 }}>
                 VERSION HISTORY
               </div>
             </div>
@@ -172,7 +172,7 @@ export default function VersionHistoryModal({ onClose, onRestore, onSnapshot, cu
               onKeyDown={e => e.key === 'Enter' && handleSnapshot()}
               placeholder="Snapshot label (optional)"
               style={{
-                flex: 1, fontFamily: 'var(--font-mono)', fontSize: 8,
+                flex: 1, fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))',
                 background: 'var(--bg-element)', border: '1px solid var(--border-default)',
                 color: 'var(--text-primary)', borderRadius: 3, padding: '6px 10px',
                 outline: 'none', letterSpacing: '0.06em',
@@ -184,7 +184,7 @@ export default function VersionHistoryModal({ onClose, onRestore, onSnapshot, cu
               style={{
                 padding: '6px 16px', borderRadius: 3,
                 border: `1px solid ${ACCENT}`, background: 'rgba(155,114,255,0.12)', color: ACCENT,
-                fontFamily: 'var(--font-mono)', fontSize: 7, letterSpacing: '0.15em',
+                fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', letterSpacing: '0.15em',
                 cursor: snapping ? 'default' : 'pointer', fontWeight: 700,
                 opacity: snapping ? 0.6 : 1,
               }}
@@ -197,9 +197,9 @@ export default function VersionHistoryModal({ onClose, onRestore, onSnapshot, cu
         {/* Version list */}
         <div style={{ flex: 1, overflowY: 'auto', minHeight: 0 }}>
           {versions.length === 0 ? (
-            <div style={{ padding: 32, textAlign: 'center', fontFamily: 'var(--font-mono)', fontSize: 9, color: 'var(--text-muted)', letterSpacing: '0.12em' }}>
+            <div style={{ padding: 32, textAlign: 'center', fontFamily: 'var(--font-mono)', fontSize: 'calc(9px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.12em' }}>
               No snapshots yet.<br/>
-              <span style={{ fontSize: 7, marginTop: 6, display: 'block', opacity: 0.6 }}>Create one above or save a project.</span>
+              <span style={{ fontSize: 'calc(7px * var(--font-scale, 1))', marginTop: 6, display: 'block', opacity: 0.6 }}>Create one above or save a project.</span>
             </div>
           ) : (
             versions.map(v => (
@@ -223,12 +223,12 @@ export default function VersionHistoryModal({ onClose, onRestore, onSnapshot, cu
             display: 'flex', alignItems: 'center', justifyContent: 'space-between',
             flexShrink: 0,
           }}>
-            <span style={{ fontFamily: 'var(--font-mono)', fontSize: 7, color: 'var(--text-muted)', letterSpacing: '0.1em' }}>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.1em' }}>
               {versions.length} / {20} snapshots · double-click label to rename
             </span>
             {confirmClear ? (
               <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                <span style={{ fontFamily: 'var(--font-mono)', fontSize: 7, color: 'var(--accent-red)', letterSpacing: '0.1em' }}>Delete all?</span>
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: 'var(--accent-red)', letterSpacing: '0.1em' }}>Delete all?</span>
                 <button onClick={() => setConfirmClear(false)} style={btn('var(--border-default)', 'var(--text-muted)')}>CANCEL</button>
                 <button onClick={handleClear} style={btn('var(--accent-red)', 'var(--accent-red)')}>DELETE ALL</button>
               </div>

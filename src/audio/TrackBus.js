@@ -44,6 +44,12 @@ export class TrackBus {
 
     // Insert effect slots (null = bypassed) — 8 slots: REV DLY DIST CHO PHA FLG BIT TAPE
     this._inserts = Array(8).fill(null);
+    // Plugin rack instances (ordered, unlimited) — chained after inserts, before the fader
+    this._plugins = [];
+    // External chain edges we created ourselves, so rebuilds only tear those down
+    // instead of blanket-disconnecting nodes (which would also sever an effect's
+    // own internal dry/wet routing).
+    this._chainLinks = [];
     this._rebuildChain();
 
     // Sources connect to this entry point
@@ -73,21 +79,26 @@ export class TrackBus {
     if (node) node.gain.linearRampToValueAtTime(gainDb, this.ctx.currentTime + 0.02);
   }
 
-  // ── Insert effects ────────────────────────────────────
+  // ── Insert effects + plugin rack chain ─────────────────
+  // Chain order: eqHigh → insert slots 0-7 → plugin rack instances → fader.
+  // Only ever disconnects the external links this method itself created, so
+  // an effect/plugin's own internal routing (e.g. dry/wet fan-out) survives
+  // repeated rebuilds when other slots/plugins are added or removed.
   _rebuildChain() {
-    try { this.eqHigh.disconnect(); } catch {}
-    this._inserts.forEach(ins => {
-      if (!ins) return;
-      try { ins.inputNode.disconnect(); } catch {}
-      try { ins.outputNode.disconnect(); } catch {}
-    });
+    this._chainLinks.forEach(([from, to]) => { try { from.disconnect(to); } catch {} });
+    this._chainLinks = [];
     let node = this.eqHigh;
+    const link = (to) => { node.connect(to); this._chainLinks.push([node, to]); };
     for (const ins of this._inserts) {
       if (!ins) continue;
-      node.connect(ins.inputNode);
+      link(ins.inputNode);
       node = ins.outputNode;
     }
-    node.connect(this.fader);
+    for (const p of this._plugins) {
+      link(p.node.inputNode);
+      node = p.node.outputNode;
+    }
+    link(this.fader);
   }
 
   setInsert(slot, effect) {
@@ -98,6 +109,22 @@ export class TrackBus {
   }
 
   getInsert(slot) { return this._inserts[slot] ?? null; }
+
+  // ── Plugin rack (unlimited, ordered) ──────────────────
+  addPlugin(instance) {
+    this._plugins.push(instance);
+    this._rebuildChain();
+  }
+
+  removePlugin(instanceId) {
+    const inst = this._plugins.find(p => p.instanceId === instanceId);
+    if (!inst) return;
+    this._plugins = this._plugins.filter(p => p.instanceId !== instanceId);
+    this._rebuildChain();
+    try { inst.node.destroy?.(); } catch {}
+  }
+
+  getPlugins() { return this._plugins; }
 
   setEQFreq(band, hz) {
     const node = { low: this.eqLow, mid: this.eqMid, high: this.eqHigh }[band];
@@ -117,6 +144,7 @@ export class TrackBus {
   // ── Teardown ─────────────────────────────────────────
   disconnect() {
     this._inserts.forEach(ins => { if (ins?.destroy) ins.destroy(); });
+    this._plugins.forEach(p => { try { p.node.destroy?.(); } catch {} });
     [this.eqLow, this.eqMid, this.eqHigh, this.fader, this.panner, this.analyser]
       .forEach(n => { try { n.disconnect(); } catch {} });
   }

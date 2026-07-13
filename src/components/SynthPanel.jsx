@@ -6,8 +6,12 @@ function ADSRCanvas({ a, d, s, r }) {
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas) return;
+    const dpr = window.devicePixelRatio || 1;
+    const W = 90, H = 40;
+    canvas.width  = W * dpr;
+    canvas.height = H * dpr;
     const ctx = canvas.getContext('2d');
-    const W = canvas.width, H = canvas.height;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
     const atk = (a / 100) * W * 0.25;
     const dec = (d / 100) * W * 0.2;
@@ -156,7 +160,7 @@ export default function SynthPanel({ params, onUpdate, effectsMode }) {
               flex: 1, height: 16, border: '1px solid var(--border-default)',
               background: t === 'FILTER' ? 'var(--accent-yellow)' : 'var(--bg-element)',
               color: t === 'FILTER' ? '#000' : 'var(--text-muted)',
-              fontFamily: 'var(--font-mono)', fontSize: 6, letterSpacing: '0.08em',
+              fontFamily: 'var(--font-mono)', fontSize: 'calc(6px * var(--font-scale, 1))', letterSpacing: '0.08em',
               borderRadius: 2, cursor: 'pointer',
             }}>{t}</button>
           ))}

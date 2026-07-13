@@ -45,22 +45,22 @@ export default function ProjectModal({ projectName, onSave, onLoad, onClose, onR
       }}>
         {/* Header */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, letterSpacing: '0.25em', color: 'var(--accent-cyan)' }}>
+          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(10px * var(--font-scale, 1))', letterSpacing: '0.25em', color: 'var(--accent-cyan)' }}>
             PROJECT
           </span>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: 16, lineHeight: 1 }}>✕</button>
+          <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: 'calc(16px * var(--font-scale, 1))', lineHeight: 1 }}>✕</button>
         </div>
 
         {/* Project name */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-          <label style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: 'var(--text-muted)', letterSpacing: '0.15em' }}>PROJECT NAME</label>
+          <label style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.15em' }}>PROJECT NAME</label>
           <input
             value={projectName}
             onChange={e => onRename(e.target.value)}
             style={{
               background: 'var(--bg-element)', border: '1px solid var(--border-default)',
               borderRadius: 3, padding: '6px 10px',
-              fontFamily: 'var(--font-mono)', fontSize: 12,
+              fontFamily: 'var(--font-mono)', fontSize: 'calc(12px * var(--font-scale, 1))',
               color: 'var(--text-bright)', outline: 'none',
             }}
             onFocus={e => { e.target.style.borderColor = 'var(--accent-cyan)'; }}
@@ -74,7 +74,7 @@ export default function ProjectModal({ projectName, onSave, onLoad, onClose, onR
           style={{
             padding: '10px 0', borderRadius: 4, border: '1px solid var(--border-strong)',
             background: 'var(--bg-section)', color: 'var(--accent-purple)',
-            fontFamily: 'var(--font-mono)', fontSize: 9, letterSpacing: '0.2em',
+            fontFamily: 'var(--font-mono)', fontSize: 'calc(9px * var(--font-scale, 1))', letterSpacing: '0.2em',
             cursor: 'pointer', transition: 'all 0.1s', width: '100%',
           }}
         >
@@ -89,7 +89,7 @@ export default function ProjectModal({ projectName, onSave, onLoad, onClose, onR
             style={{
               padding: '10px 0', borderRadius: 4, border: '1px solid var(--accent-cyan)',
               background: 'var(--accent-cyan)11', color: 'var(--accent-cyan)',
-              fontFamily: 'var(--font-mono)', fontSize: 9, letterSpacing: '0.2em',
+              fontFamily: 'var(--font-mono)', fontSize: 'calc(9px * var(--font-scale, 1))', letterSpacing: '0.2em',
               cursor: busy ? 'not-allowed' : 'pointer', opacity: busy ? 0.5 : 1,
               transition: 'all 0.1s',
             }}
@@ -102,7 +102,7 @@ export default function ProjectModal({ projectName, onSave, onLoad, onClose, onR
             style={{
               padding: '10px 0', borderRadius: 4, border: '1px solid var(--border-strong)',
               background: 'var(--bg-element)', color: 'var(--text-primary)',
-              fontFamily: 'var(--font-mono)', fontSize: 9, letterSpacing: '0.2em',
+              fontFamily: 'var(--font-mono)', fontSize: 'calc(9px * var(--font-scale, 1))', letterSpacing: '0.2em',
               cursor: busy ? 'not-allowed' : 'pointer', opacity: busy ? 0.5 : 1,
               transition: 'all 0.1s',
             }}
@@ -115,7 +115,7 @@ export default function ProjectModal({ projectName, onSave, onLoad, onClose, onR
         {/* Status */}
         {status && (
           <div style={{
-            fontFamily: 'var(--font-mono)', fontSize: 8, letterSpacing: '0.1em',
+            fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', letterSpacing: '0.1em',
             color: status.includes('fail') ? 'var(--accent-red)' : 'var(--accent-cyan)',
             background: 'var(--bg-element)', border: '1px solid var(--border-subtle)',
             borderRadius: 3, padding: '6px 10px',
@@ -125,7 +125,7 @@ export default function ProjectModal({ projectName, onSave, onLoad, onClose, onR
         )}
 
         {/* Hints */}
-        <div style={{ fontFamily: 'var(--font-mono)', fontSize: 7, color: 'var(--text-muted)', lineHeight: 1.8, letterSpacing: '0.08em' }}>
+        <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: 'var(--text-muted)', lineHeight: 1.8, letterSpacing: '0.08em' }}>
           <div>• Clips, notes, automation lanes and mixer state are saved.</div>
           <div>• Recorded audio is embedded as base64 WAV.</div>
           <div>• Click outside or ✕ to close.</div>

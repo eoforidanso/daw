@@ -36,8 +36,8 @@ function PatternTile({ pattern, onLoad }) {
       }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 4 }}>
-        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: 'var(--text-primary)' }}>{pattern.name}</span>
-        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 7, color: 'var(--accent-cyan)', background: 'var(--accent-cyan-glow)', padding: '0 3px', borderRadius: 2 }}>{pattern.genre}</span>
+        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', color: 'var(--text-primary)' }}>{pattern.name}</span>
+        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: 'var(--accent-cyan)', background: 'var(--accent-cyan-glow)', padding: '0 3px', borderRadius: 2 }}>{pattern.genre}</span>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         {ROW_ORDER.map(row => (
@@ -270,7 +270,7 @@ export default function StepSequencer({
 
       <div style={{ display: 'flex', marginLeft: 72, gap: 3, marginBottom: 4 }}>
         {beatLabels.map((l, i) => (
-          <div key={i} style={{ flex: 1, textAlign: 'center', fontFamily: 'var(--font-mono)', fontSize: 7, color: i % 4 === 0 ? 'var(--text-secondary)' : 'var(--text-muted)', borderLeft: i % 4 === 0 ? '1px solid var(--border-subtle)' : 'none', paddingLeft: i % 4 === 0 ? 2 : 0 }}>{l}</div>
+          <div key={i} style={{ flex: 1, textAlign: 'center', fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: i % 4 === 0 ? 'var(--text-secondary)' : 'var(--text-muted)', borderLeft: i % 4 === 0 ? '1px solid var(--border-subtle)' : 'none', paddingLeft: i % 4 === 0 ? 2 : 0 }}>{l}</div>
         ))}
       </div>
 
@@ -298,7 +298,7 @@ export default function StepSequencer({
                         title={`${name} swing — double-click to reset`}
                         style={{ WebkitAppearance: 'none', appearance: 'none', width: 48, height: 2, outline: 'none', cursor: 'pointer', accentColor: '#ff6bcc', background: `linear-gradient(to right, #ff6bcc ${sw}%, var(--bg-void) ${sw}%)` }}
                       />
-                      <span style={{ fontFamily: 'var(--font-mono)', fontSize: 5, color: isOverride ? '#ff6bcc' : 'var(--text-muted)', minWidth: 14 }}>{sw}%</span>
+                      <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(5px * var(--font-scale, 1))', color: isOverride ? '#ff6bcc' : 'var(--text-muted)', minWidth: 14 }}>{sw}%</span>
                     </div>
                   );
                 })()}
@@ -354,29 +354,29 @@ export default function StepSequencer({
 
       {/* ── Bottom controls ── */}
       <div style={{ marginTop: 8, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: 'var(--text-muted)', letterSpacing: '0.15em' }}>PATTERN</span>
+        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.15em' }}>PATTERN</span>
         {['A','B','C','D'].map((p, i) => (
-          <button key={p} onClick={() => switchSlot(i)} style={{ width: 28, height: 20, borderRadius: 3, border: `1px solid ${i === activeSlot ? 'var(--accent-cyan)' : 'var(--border-default)'}`, background: i === activeSlot ? 'var(--accent-cyan-glow)' : 'var(--bg-element)', color: i === activeSlot ? 'var(--accent-cyan)' : 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: 10, cursor: 'pointer' }}>{p}</button>
+          <button key={p} onClick={() => switchSlot(i)} style={{ width: 28, height: 20, borderRadius: 3, border: `1px solid ${i === activeSlot ? 'var(--accent-cyan)' : 'var(--border-default)'}`, background: i === activeSlot ? 'var(--accent-cyan-glow)' : 'var(--bg-element)', color: i === activeSlot ? 'var(--accent-cyan)' : 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: 'calc(10px * var(--font-scale, 1))', cursor: 'pointer' }}>{p}</button>
         ))}
-        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: swing > 0 ? 'var(--accent-orange)' : 'var(--text-muted)', marginLeft: 8 }}>SWING {swing > 0 ? `${swing}%` : ''}</span>
+        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', color: swing > 0 ? 'var(--accent-orange)' : 'var(--text-muted)', marginLeft: 8 }}>SWING {swing > 0 ? `${swing}%` : ''}</span>
         <input type="range" min="0" max="100" value={swing ?? 0} onChange={e => onSwingChange?.(+e.target.value)} style={{ WebkitAppearance: 'none', width: 80, height: 3, background: 'var(--bg-section)', outline: 'none', borderRadius: 2, cursor: 'pointer' }} />
-        <button onClick={() => setShowTrackSwing(v => !v)} title="Per-track swing — double-click a row slider to reset" style={{ height: 20, padding: '0 6px', borderRadius: 3, border: `1px solid ${showTrackSwing ? '#ff6bcc' : 'var(--border-subtle)'}`, background: showTrackSwing ? 'rgba(255,107,204,0.15)' : 'var(--bg-element)', color: showTrackSwing ? '#ff6bcc' : 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: 8, cursor: 'pointer' }}>PER</button>
+        <button onClick={() => setShowTrackSwing(v => !v)} title="Per-track swing — double-click a row slider to reset" style={{ height: 20, padding: '0 6px', borderRadius: 3, border: `1px solid ${showTrackSwing ? '#ff6bcc' : 'var(--border-subtle)'}`, background: showTrackSwing ? 'rgba(255,107,204,0.15)' : 'var(--bg-element)', color: showTrackSwing ? '#ff6bcc' : 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', cursor: 'pointer' }}>PER</button>
 
         {/* Groove template */}
-        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: grooveTemplate && grooveTemplate !== 'straight' ? 'var(--accent-orange)' : 'var(--text-muted)', marginLeft: 8 }}>GROOVE</span>
-        <button onClick={() => setShowGroove(v => !v)} style={{ height: 20, padding: '0 6px', borderRadius: 3, border: `1px solid ${showGroove ? 'var(--accent-orange)' : 'var(--border-subtle)'}`, background: showGroove ? 'rgba(255,150,50,0.12)' : 'var(--bg-element)', color: showGroove ? 'var(--accent-orange)' : 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: 8, cursor: 'pointer' }}>
+        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', color: grooveTemplate && grooveTemplate !== 'straight' ? 'var(--accent-orange)' : 'var(--text-muted)', marginLeft: 8 }}>GROOVE</span>
+        <button onClick={() => setShowGroove(v => !v)} style={{ height: 20, padding: '0 6px', borderRadius: 3, border: `1px solid ${showGroove ? 'var(--accent-orange)' : 'var(--border-subtle)'}`, background: showGroove ? 'rgba(255,150,50,0.12)' : 'var(--bg-element)', color: showGroove ? 'var(--accent-orange)' : 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', cursor: 'pointer' }}>
           {GROOVE_NAMES[grooveTemplate] ?? 'STRAIGHT'}
         </button>
 
         {/* ── Pattern morph ── */}
-        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: morphTargetSlot !== null ? '#ff6bcc' : 'var(--text-muted)', marginLeft: 8 }}>MORPH</span>
+        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', color: morphTargetSlot !== null ? '#ff6bcc' : 'var(--text-muted)', marginLeft: 8 }}>MORPH</span>
         {['A','B','C','D'].map((p, i) => {
           if (i === activeSlot) return null;
           const isTarget = morphTargetSlot === i;
           return (
             <button key={p}
               onClick={() => { setMorphTargetSlot(isTarget ? null : i); if (isTarget) setMorphAmount(0); }}
-              style={{ width: 22, height: 20, borderRadius: 3, cursor: 'pointer', fontFamily: 'var(--font-mono)', fontSize: 9,
+              style={{ width: 22, height: 20, borderRadius: 3, cursor: 'pointer', fontFamily: 'var(--font-mono)', fontSize: 'calc(9px * var(--font-scale, 1))',
                 border:      `1px solid ${isTarget ? '#ff6bcc' : 'var(--border-subtle)'}`,
                 background:  isTarget ? 'rgba(255,107,204,0.15)' : 'var(--bg-element)',
                 color:       isTarget ? '#ff6bcc' : 'var(--text-muted)',
@@ -388,29 +388,29 @@ export default function StepSequencer({
             <input type="range" min="0" max="100" value={morphAmount}
               onChange={e => setMorphAmount(+e.target.value)}
               style={{ WebkitAppearance: 'none', width: 70, height: 3, background: 'var(--bg-section)', outline: 'none', borderRadius: 2, cursor: 'pointer' }} />
-            <span style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: '#ff6bcc', minWidth: 26 }}>{morphAmount}%</span>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', color: '#ff6bcc', minWidth: 26 }}>{morphAmount}%</span>
           </>
         )}
 
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 5, flexWrap: 'wrap' }}>
           {showVel && (
             <>
-              <button onClick={applyGhost} style={{ height: 20, padding: '0 7px', borderRadius: 3, border: '1px solid #7b7bff', background: 'rgba(123,123,255,0.12)', color: '#7b7bff', fontFamily: 'var(--font-mono)', fontSize: 8, cursor: 'pointer' }}>GHOST</button>
-              <button onClick={applyAccent} style={{ height: 20, padding: '0 7px', borderRadius: 3, border: '1px solid #ffcc00', background: 'rgba(255,204,0,0.12)', color: '#ffcc00', fontFamily: 'var(--font-mono)', fontSize: 8, cursor: 'pointer' }}>ACCENT</button>
+              <button onClick={applyGhost} style={{ height: 20, padding: '0 7px', borderRadius: 3, border: '1px solid #7b7bff', background: 'rgba(123,123,255,0.12)', color: '#7b7bff', fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', cursor: 'pointer' }}>GHOST</button>
+              <button onClick={applyAccent} style={{ height: 20, padding: '0 7px', borderRadius: 3, border: '1px solid #ffcc00', background: 'rgba(255,204,0,0.12)', color: '#ffcc00', fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', cursor: 'pointer' }}>ACCENT</button>
             </>
           )}
-          <button onClick={() => setShowEuclid(v => !v)} style={{ height: 20, padding: '0 8px', borderRadius: 3, border: `1px solid ${showEuclid ? '#7bffcc' : 'var(--border-subtle)'}`, background: showEuclid ? 'rgba(123,255,204,0.12)' : 'var(--bg-element)', color: showEuclid ? '#7bffcc' : 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: 8, cursor: 'pointer' }}>EUCLID</button>
-          <button onClick={randomize} style={{ height: 20, padding: '0 8px', borderRadius: 3, border: '1px solid var(--accent-purple)', background: 'var(--bg-element)', color: 'var(--accent-purple)', fontFamily: 'var(--font-mono)', fontSize: 8, cursor: 'pointer' }}>RND</button>
-          <button onClick={clearPattern} style={{ height: 20, padding: '0 8px', borderRadius: 3, border: '1px solid var(--border-subtle)', background: 'var(--bg-element)', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: 8, cursor: 'pointer' }}>CLR</button>
-          <button onClick={() => setShowProb(v => !v)} style={{ height: 20, padding: '0 8px', borderRadius: 3, border: `1px solid ${showProb ? 'var(--accent-orange)' : 'var(--border-subtle)'}`, background: showProb ? 'rgba(255,150,50,0.15)' : 'var(--bg-element)', color: showProb ? 'var(--accent-orange)' : 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: 8, cursor: 'pointer' }}>PROB</button>
-          <button onClick={() => setShowVel(v => !v)} style={{ height: 20, padding: '0 8px', borderRadius: 3, border: `1px solid ${showVel ? '#ffcc00' : 'var(--border-subtle)'}`, background: showVel ? 'rgba(255,204,0,0.12)' : 'var(--bg-element)', color: showVel ? '#ffcc00' : 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: 8, cursor: 'pointer' }}>VEL</button>
-          <button onClick={() => setShowLibrary(v => !v)} style={{ height: 20, padding: '0 8px', borderRadius: 3, border: `1px solid ${showLibrary ? 'var(--accent-cyan)' : 'var(--border-subtle)'}`, background: showLibrary ? 'var(--accent-cyan-glow)' : 'var(--bg-element)', color: showLibrary ? 'var(--accent-cyan)' : 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: 8, cursor: 'pointer' }}>LIBRARY</button>
+          <button onClick={() => setShowEuclid(v => !v)} style={{ height: 20, padding: '0 8px', borderRadius: 3, border: `1px solid ${showEuclid ? '#7bffcc' : 'var(--border-subtle)'}`, background: showEuclid ? 'rgba(123,255,204,0.12)' : 'var(--bg-element)', color: showEuclid ? '#7bffcc' : 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', cursor: 'pointer' }}>EUCLID</button>
+          <button onClick={randomize} style={{ height: 20, padding: '0 8px', borderRadius: 3, border: '1px solid var(--accent-purple)', background: 'var(--bg-element)', color: 'var(--accent-purple)', fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', cursor: 'pointer' }}>RND</button>
+          <button onClick={clearPattern} style={{ height: 20, padding: '0 8px', borderRadius: 3, border: '1px solid var(--border-subtle)', background: 'var(--bg-element)', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', cursor: 'pointer' }}>CLR</button>
+          <button onClick={() => setShowProb(v => !v)} style={{ height: 20, padding: '0 8px', borderRadius: 3, border: `1px solid ${showProb ? 'var(--accent-orange)' : 'var(--border-subtle)'}`, background: showProb ? 'rgba(255,150,50,0.15)' : 'var(--bg-element)', color: showProb ? 'var(--accent-orange)' : 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', cursor: 'pointer' }}>PROB</button>
+          <button onClick={() => setShowVel(v => !v)} style={{ height: 20, padding: '0 8px', borderRadius: 3, border: `1px solid ${showVel ? '#ffcc00' : 'var(--border-subtle)'}`, background: showVel ? 'rgba(255,204,0,0.12)' : 'var(--bg-element)', color: showVel ? '#ffcc00' : 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', cursor: 'pointer' }}>VEL</button>
+          <button onClick={() => setShowLibrary(v => !v)} style={{ height: 20, padding: '0 8px', borderRadius: 3, border: `1px solid ${showLibrary ? 'var(--accent-cyan)' : 'var(--border-subtle)'}`, background: showLibrary ? 'var(--accent-cyan-glow)' : 'var(--bg-element)', color: showLibrary ? 'var(--accent-cyan)' : 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', cursor: 'pointer' }}>LIBRARY</button>
         </div>
       </div>
 
       {showLibrary && (
         <div style={{ marginTop: 8, borderTop: '1px solid var(--border-subtle)', paddingTop: 8 }}>
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: 'var(--text-muted)', letterSpacing: '0.15em', marginBottom: 6 }}>PATTERN LIBRARY — CLICK TO LOAD</div>
+          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.15em', marginBottom: 6 }}>PATTERN LIBRARY — CLICK TO LOAD</div>
           <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 6 }}>
             {DRUM_PATTERNS.map((pattern, i) => (
               <PatternTile key={i} pattern={pattern} onLoad={() => loadPattern(pattern)} />
@@ -422,7 +422,7 @@ export default function StepSequencer({
       {/* Euclidean rhythm generator */}
       {showEuclid && (
         <div style={{ marginTop: 8, borderTop: '1px solid var(--border-subtle)', paddingTop: 8 }}>
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: '#7bffcc', letterSpacing: '0.15em', marginBottom: 6 }}>EUCLIDEAN RHYTHM — E(hits,16)</div>
+          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', color: '#7bffcc', letterSpacing: '0.15em', marginBottom: 6 }}>EUCLIDEAN RHYTHM — E(hits,16)</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             {ROW_ORDER.map(name => {
               const hits = euclidHits[name] ?? 4;
@@ -430,12 +430,12 @@ export default function StepSequencer({
               const preview = euclidean(hits, 16, rot);
               return (
                 <div key={name} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: 7, color: ROW_COLORS[name], width: 52, flexShrink: 0 }}>{name}</span>
-                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: 7, color: 'var(--text-muted)', width: 28 }}>E({hits})</span>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: ROW_COLORS[name], width: 52, flexShrink: 0 }}>{name}</span>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: 'var(--text-muted)', width: 28 }}>E({hits})</span>
                   <input type="range" min="0" max="16" value={hits}
                     onChange={e => setEuclidHits(p => ({ ...p, [name]: +e.target.value }))}
                     style={{ width: 80, accentColor: ROW_COLORS[name] }} />
-                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: 7, color: 'var(--text-muted)', width: 22 }}>R{rot}</span>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: 'var(--text-muted)', width: 22 }}>R{rot}</span>
                   <input type="range" min="0" max="15" value={rot}
                     onChange={e => setEuclidRot(p => ({ ...p, [name]: +e.target.value }))}
                     style={{ width: 60, accentColor: '#7bffcc' }} />
@@ -446,7 +446,7 @@ export default function StepSequencer({
                     ))}
                   </div>
                   <button onClick={() => onStepsChange(prev => ({ ...prev, [name]: euclidean(hits, 16, rot) }))}
-                    style={{ height: 16, padding: '0 6px', borderRadius: 2, border: `1px solid ${ROW_COLORS[name]}`, background: 'transparent', color: ROW_COLORS[name], fontFamily: 'var(--font-mono)', fontSize: 7, cursor: 'pointer' }}>
+                    style={{ height: 16, padding: '0 6px', borderRadius: 2, border: `1px solid ${ROW_COLORS[name]}`, background: 'transparent', color: ROW_COLORS[name], fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', cursor: 'pointer' }}>
                     APPLY
                   </button>
                 </div>
@@ -455,7 +455,7 @@ export default function StepSequencer({
             <button onClick={() => {
               const newSteps = Object.fromEntries(ROW_ORDER.map(n => [n, euclidean(euclidHits[n] ?? 4, 16, euclidRot[n] ?? 0)]));
               onStepsChange(newSteps);
-            }} style={{ alignSelf: 'flex-start', height: 20, padding: '0 12px', borderRadius: 3, border: '1px solid #7bffcc', background: 'rgba(123,255,204,0.12)', color: '#7bffcc', fontFamily: 'var(--font-mono)', fontSize: 8, cursor: 'pointer' }}>APPLY ALL</button>
+            }} style={{ alignSelf: 'flex-start', height: 20, padding: '0 12px', borderRadius: 3, border: '1px solid #7bffcc', background: 'rgba(123,255,204,0.12)', color: '#7bffcc', fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', cursor: 'pointer' }}>APPLY ALL</button>
           </div>
         </div>
       )}
@@ -463,11 +463,11 @@ export default function StepSequencer({
       {/* Groove template picker */}
       {showGroove && (
         <div style={{ marginTop: 8, borderTop: '1px solid var(--border-subtle)', paddingTop: 8 }}>
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: 'var(--accent-orange)', letterSpacing: '0.15em', marginBottom: 6 }}>GROOVE TEMPLATE</div>
+          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', color: 'var(--accent-orange)', letterSpacing: '0.15em', marginBottom: 6 }}>GROOVE TEMPLATE</div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             {Object.entries(GROOVE_NAMES).map(([id, label]) => (
               <button key={id} onClick={() => { onGrooveChange?.(id); setShowGroove(false); }}
-                style={{ height: 22, padding: '0 10px', borderRadius: 3, cursor: 'pointer', fontFamily: 'var(--font-mono)', fontSize: 8,
+                style={{ height: 22, padding: '0 10px', borderRadius: 3, cursor: 'pointer', fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))',
                   border: `1px solid ${grooveTemplate === id ? 'var(--accent-orange)' : 'var(--border-subtle)'}`,
                   background: grooveTemplate === id ? 'rgba(255,150,50,0.15)' : 'var(--bg-element)',
                   color: grooveTemplate === id ? 'var(--accent-orange)' : 'var(--text-muted)',

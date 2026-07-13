@@ -19,25 +19,25 @@ function SuggestionCard({ suggestion, onApply, trackColor }) {
       display: 'flex', alignItems: 'flex-start', gap: 10,
     }}>
       <div style={{ width: 18, flexShrink: 0, paddingTop: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-        <span style={{ fontSize: 11, color }}>{SEVERITY_ICON[suggestion.severity] ?? '○'}</span>
+        <span style={{ fontSize: 'calc(11px * var(--font-scale, 1))', color }}>{SEVERITY_ICON[suggestion.severity] ?? '○'}</span>
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
           {trackColor && (
             <div style={{ width: 8, height: 8, borderRadius: 2, background: trackColor, flexShrink: 0 }} />
           )}
-          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 8, letterSpacing: '0.1em', color: 'var(--text-bright)' }}>
+          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', letterSpacing: '0.1em', color: 'var(--text-bright)' }}>
             {suggestion.trackName ?? 'MIX'}
           </span>
           <span style={{
-            fontFamily: 'var(--font-mono)', fontSize: 6, letterSpacing: '0.08em', color,
+            fontFamily: 'var(--font-mono)', fontSize: 'calc(6px * var(--font-scale, 1))', letterSpacing: '0.08em', color,
             background: color + '22', border: `1px solid ${color}33`,
             borderRadius: 2, padding: '1px 5px',
           }}>
             {suggestion.type?.toUpperCase() ?? 'NOTE'}
           </span>
         </div>
-        <div style={{ fontFamily: 'var(--font-sans)', fontSize: 11, color: 'var(--text-primary)', lineHeight: 1.5 }}>
+        <div style={{ fontFamily: 'var(--font-sans)', fontSize: 'calc(11px * var(--font-scale, 1))', color: 'var(--text-primary)', lineHeight: 1.5 }}>
           {suggestion.text}
         </div>
       </div>
@@ -47,7 +47,7 @@ function SuggestionCard({ suggestion, onApply, trackColor }) {
           style={{
             flexShrink: 0, padding: '4px 10px', borderRadius: 3,
             border: `1px solid ${color}`, background: color + '15',
-            color, fontFamily: 'var(--font-mono)', fontSize: 7,
+            color, fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))',
             letterSpacing: '0.12em', cursor: 'pointer', transition: 'all 0.1s',
             whiteSpace: 'nowrap',
           }}
@@ -85,7 +85,7 @@ function SpectrumBar({ track }) {
             background: `linear-gradient(to top, ${track.color}cc, ${track.color}44)`,
             minHeight: 2,
           }} />
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 5, color: 'var(--text-muted)' }}>{band}</div>
+          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(5px * var(--font-scale, 1))', color: 'var(--text-muted)' }}>{band}</div>
         </div>
       ))}
     </div>
@@ -98,9 +98,9 @@ function TrackCard({ track, suggestions, onApply }) {
     <div style={{ background: 'var(--bg-section)', border: `1px solid var(--border-subtle)`, borderRadius: 4, overflow: 'hidden' }}>
       <div style={{ padding: '7px 12px', borderBottom: '1px solid var(--border-faint)', display: 'flex', alignItems: 'center', gap: 8 }}>
         <div style={{ width: 8, height: 8, borderRadius: 2, background: track.color }} />
-        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 8, letterSpacing: '0.12em', color: 'var(--text-bright)', flex: 1 }}>{track.name}</span>
+        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', letterSpacing: '0.12em', color: 'var(--text-bright)', flex: 1 }}>{track.name}</span>
         {warnCount > 0 && (
-          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 7, color: 'var(--accent-red)', letterSpacing: '0.1em' }}>
+          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: 'var(--accent-red)', letterSpacing: '0.1em' }}>
             {warnCount} WARN
           </span>
         )}
@@ -108,7 +108,7 @@ function TrackCard({ track, suggestions, onApply }) {
       </div>
       <div style={{ padding: '8px 12px', display: 'flex', flexDirection: 'column', gap: 5 }}>
         {suggestions.length === 0 ? (
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 7, color: 'var(--text-muted)' }}>✓ No issues found</div>
+          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: 'var(--text-muted)' }}>✓ No issues found</div>
         ) : suggestions.map((s, i) => (
           <SuggestionCard key={i} suggestion={{ ...s, trackName: track.name }} onApply={onApply} trackColor={track.color} />
         ))}
@@ -154,8 +154,8 @@ export default function MixAssistantPanel({ tracks, onTrackUpdate, setTrackEQ })
       {/* Header bar */}
       <div style={{ padding: '7px 14px', borderBottom: '1px solid var(--border-default)', display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0 }}>
         <div>
-          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, letterSpacing: '0.22em', color: 'var(--accent-purple)' }}>AI MIX</span>
-          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 7, color: 'var(--text-muted)', marginLeft: 8, letterSpacing: '0.12em' }}>
+          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(10px * var(--font-scale, 1))', letterSpacing: '0.22em', color: 'var(--accent-purple)' }}>AI MIX</span>
+          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: 'var(--text-muted)', marginLeft: 8, letterSpacing: '0.12em' }}>
             INTELLIGENT MIXING ASSISTANT
           </span>
         </div>
@@ -164,7 +164,7 @@ export default function MixAssistantPanel({ tracks, onTrackUpdate, setTrackEQ })
             <button onClick={applyAll} style={{
               padding: '5px 14px', borderRadius: 3,
               border: '1px solid var(--accent-purple)', background: 'rgba(155,114,255,0.12)',
-              color: 'var(--accent-purple)', fontFamily: 'var(--font-mono)', fontSize: 8,
+              color: 'var(--accent-purple)', fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))',
               letterSpacing: '0.15em', cursor: 'pointer',
             }}>AUTO-MIX ALL</button>
           )}
@@ -172,7 +172,7 @@ export default function MixAssistantPanel({ tracks, onTrackUpdate, setTrackEQ })
             padding: '5px 16px', borderRadius: 3,
             border: '1px solid var(--accent-cyan)', background: 'rgba(0,212,180,0.1)',
             color: running ? 'var(--text-muted)' : 'var(--accent-cyan)',
-            fontFamily: 'var(--font-mono)', fontSize: 8, letterSpacing: '0.18em',
+            fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', letterSpacing: '0.18em',
             cursor: running ? 'not-allowed' : 'pointer',
           }}>
             {running ? 'ANALYZING…' : 'ANALYZE MIX'}
@@ -186,12 +186,12 @@ export default function MixAssistantPanel({ tracks, onTrackUpdate, setTrackEQ })
           {[['tracks','PER TRACK'],['global','GLOBAL']].map(([id, label]) => (
             <button key={id} onClick={() => setView(id)} style={{
               padding: '6px 16px', background: 'none', border: 'none',
-              fontFamily: 'var(--font-mono)', fontSize: 8, letterSpacing: '0.18em', cursor: 'pointer',
+              fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', letterSpacing: '0.18em', cursor: 'pointer',
               color: view === id ? 'var(--accent-purple)' : 'var(--text-muted)',
               borderBottom: `2px solid ${view === id ? 'var(--accent-purple)' : 'transparent'}`,
             }}>{label}</button>
           ))}
-          <div style={{ marginLeft: 'auto', padding: '6px 14px', fontFamily: 'var(--font-mono)', fontSize: 7, color: 'var(--text-muted)', letterSpacing: '0.1em', alignSelf: 'center' }}>
+          <div style={{ marginLeft: 'auto', padding: '6px 14px', fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.1em', alignSelf: 'center' }}>
             {MixAssistant.flatSuggestions(analysis).length} suggestions · {applied.length} applied
           </div>
         </div>
@@ -201,10 +201,10 @@ export default function MixAssistantPanel({ tracks, onTrackUpdate, setTrackEQ })
       <div style={{ flex: 1, overflowY: 'auto', padding: '12px 14px' }}>
         {!analysis && !running && (
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', gap: 14 }}>
-            <div style={{ fontFamily: 'var(--font-mono)', fontSize: 9, letterSpacing: '0.2em', color: 'var(--text-muted)' }}>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(9px * var(--font-scale, 1))', letterSpacing: '0.2em', color: 'var(--text-muted)' }}>
               CLICK ANALYZE MIX TO BEGIN
             </div>
-            <div style={{ maxWidth: 360, textAlign: 'center', fontFamily: 'var(--font-sans)', fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.7 }}>
+            <div style={{ maxWidth: 360, textAlign: 'center', fontFamily: 'var(--font-sans)', fontSize: 'calc(11px * var(--font-scale, 1))', color: 'var(--text-muted)', lineHeight: 1.7 }}>
               The assistant analyzes frequency content, level relationships, and masking issues across all tracks,
               then generates specific EQ and level suggestions.
             </div>
@@ -213,10 +213,10 @@ export default function MixAssistantPanel({ tracks, onTrackUpdate, setTrackEQ })
 
         {running && (
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', gap: 10 }}>
-            <div style={{ fontFamily: 'var(--font-mono)', fontSize: 9, letterSpacing: '0.2em', color: 'var(--accent-purple)' }}>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(9px * var(--font-scale, 1))', letterSpacing: '0.2em', color: 'var(--accent-purple)' }}>
               ANALYZING…
             </div>
-            <div style={{ fontFamily: 'var(--font-mono)', fontSize: 7, color: 'var(--text-muted)', letterSpacing: '0.12em' }}>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.12em' }}>
               Inspecting frequency bands, levels, and stereo field
             </div>
           </div>
@@ -242,7 +242,7 @@ export default function MixAssistantPanel({ tracks, onTrackUpdate, setTrackEQ })
         {analysis && !running && view === 'global' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {analysis.global.length === 0 ? (
-              <div style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: 'var(--accent-cyan)', padding: '16px 0' }}>
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', color: 'var(--accent-cyan)', padding: '16px 0' }}>
                 ✓ No global mix issues detected.
               </div>
             ) : analysis.global.map((s, i) => (

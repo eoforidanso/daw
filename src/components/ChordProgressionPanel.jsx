@@ -117,17 +117,17 @@ function ChordCard({ chord, barLabel, isActive, onClick }) {
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 6 }}>
         <span style={{
-          fontFamily: 'var(--font-mono)', fontSize: 16, fontWeight: 700,
+          fontFamily: 'var(--font-mono)', fontSize: 'calc(16px * var(--font-scale, 1))', fontWeight: 700,
           color: isActive ? 'var(--accent-cyan)' : 'var(--text-bright)', letterSpacing: '0.04em',
         }}>
           {chord.name}
         </span>
-        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 6, color: 'var(--text-muted)', letterSpacing: '0.1em' }}>
+        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(6px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.1em' }}>
           {barLabel}
         </span>
       </div>
       <MiniPiano highlightNotes={chord.notes} />
-      <div style={{ marginTop: 5, fontFamily: 'var(--font-mono)', fontSize: 6, color: 'var(--text-muted)', letterSpacing: '0.08em' }}>
+      <div style={{ marginTop: 5, fontFamily: 'var(--font-mono)', fontSize: 'calc(6px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.08em' }}>
         {chord.notes.map(n => ROOT_NAMES[n % 12]).join(' · ')}
         {isActive && <span style={{ color: 'var(--accent-cyan)', marginLeft: 6 }}>▶</span>}
       </div>
@@ -212,9 +212,9 @@ export default function ChordProgressionPanel({ tracks, onInsert, playNote, onCh
     onInsert?.({ notes, trackId: targetId, bars });
   };
 
-  const sel  = { fontFamily: 'var(--font-mono)', fontSize: 8, background: 'var(--bg-element)', border: '1px solid var(--border-default)', color: 'var(--text-primary)', borderRadius: 3, padding: '4px 8px', outline: 'none', cursor: 'pointer' };
-  const lbl  = { fontFamily: 'var(--font-mono)', fontSize: 6, letterSpacing: '0.18em', color: 'var(--text-muted)', display: 'block', marginBottom: 4 };
-  const pill = (on) => ({ padding: '4px 10px', borderRadius: 2, cursor: 'pointer', border: `1px solid ${on ? ACCENT : 'var(--border-default)'}`, background: on ? 'rgba(0,212,180,0.12)' : 'none', color: on ? ACCENT : 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: 8 });
+  const sel  = { fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', background: 'var(--bg-element)', border: '1px solid var(--border-default)', color: 'var(--text-primary)', borderRadius: 3, padding: '4px 8px', outline: 'none', cursor: 'pointer' };
+  const lbl  = { fontFamily: 'var(--font-mono)', fontSize: 'calc(6px * var(--font-scale, 1))', letterSpacing: '0.18em', color: 'var(--text-muted)', display: 'block', marginBottom: 4 };
+  const pill = (on) => ({ padding: '4px 10px', borderRadius: 2, cursor: 'pointer', border: `1px solid ${on ? ACCENT : 'var(--border-default)'}`, background: on ? 'rgba(0,212,180,0.12)' : 'none', color: on ? ACCENT : 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))' });
 
   const prog = PROGRESSIONS[mood];
 
@@ -243,7 +243,7 @@ export default function ChordProgressionPanel({ tracks, onInsert, playNote, onCh
         <div><span style={lbl}>BARS</span>
           <div style={{ display: 'flex', gap: 4 }}>{[4,8,16].map(b => <button key={b} onClick={() => setBars(b)} style={pill(bars===b)}>{b}</button>)}</div>
         </div>
-        <button onClick={generate} style={{ padding: '6px 20px', borderRadius: 3, cursor: 'pointer', border: `1px solid ${ACCENT}`, background: 'rgba(0,212,180,0.12)', color: ACCENT, fontFamily: 'var(--font-mono)', fontSize: 8, letterSpacing: '0.2em', fontWeight: 700 }}>
+        <button onClick={generate} style={{ padding: '6px 20px', borderRadius: 3, cursor: 'pointer', border: `1px solid ${ACCENT}`, background: 'rgba(0,212,180,0.12)', color: ACCENT, fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', letterSpacing: '0.2em', fontWeight: 700 }}>
           ◈ GENERATE
         </button>
       </div>
@@ -252,17 +252,17 @@ export default function ChordProgressionPanel({ tracks, onInsert, playNote, onCh
       <div style={{ flex: 1, overflowY: 'auto', padding: '14px 16px' }}>
         {chords.length === 0 ? (
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '80%', gap: 12 }}>
-            <div style={{ fontSize: 32, color: 'var(--border-strong)' }}>♩♩♩♩</div>
-            <div style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: 'var(--text-muted)', letterSpacing: '0.14em' }}>SELECT KEY · SCALE · MOOD THEN GENERATE</div>
+            <div style={{ fontSize: 'calc(32px * var(--font-scale, 1))', color: 'var(--border-strong)' }}>♩♩♩♩</div>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(9px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.14em' }}>SELECT KEY · SCALE · MOOD THEN GENERATE</div>
           </div>
         ) : (
           <>
             {/* Progression name badge */}
             <div style={{ marginBottom: 10, display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 7, letterSpacing: '0.18em', color: 'var(--accent-purple)' }}>
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', letterSpacing: '0.18em', color: 'var(--accent-purple)' }}>
                 {prog?.name}
               </span>
-              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 7, color: 'var(--text-muted)' }}>
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: 'var(--text-muted)' }}>
                 in {root} {scale[0].toUpperCase()+scale.slice(1)} · {bars} bars
               </span>
             </div>
@@ -280,7 +280,7 @@ export default function ChordProgressionPanel({ tracks, onInsert, playNote, onCh
             </div>
 
             {/* Roman numeral progression */}
-            <div style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: 'var(--text-secondary)', letterSpacing: '0.14em', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(10px * var(--font-scale, 1))', color: 'var(--text-secondary)', letterSpacing: '0.14em', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
               {chords.map((chord, i) => (
                 <span key={i} style={{ color: activeIdx === i ? 'var(--accent-cyan)' : 'var(--text-secondary)' }}>
                   {chord.name}{i < chords.length - 1 && <span style={{ color: 'var(--border-strong)', margin: '0 6px' }}>→</span>}
@@ -290,12 +290,12 @@ export default function ChordProgressionPanel({ tracks, onInsert, playNote, onCh
 
             {/* Actions */}
             <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', paddingTop: 10, borderTop: '1px solid var(--border-faint)' }}>
-              <button onClick={playAll} style={{ padding: '6px 14px', borderRadius: 3, cursor: 'pointer', border: '1px solid var(--border-default)', background: 'none', color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)', fontSize: 8, letterSpacing: '0.12em' }}>
+              <button onClick={playAll} style={{ padding: '6px 14px', borderRadius: 3, cursor: 'pointer', border: '1px solid var(--border-default)', background: 'none', color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', letterSpacing: '0.12em' }}>
                 ▶ PLAY ALL
               </button>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginLeft: 'auto' }}>
-                <span style={{ fontFamily: 'var(--font-mono)', fontSize: 7, letterSpacing: '0.12em', color: 'var(--text-muted)' }}>INSERT TO</span>
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', letterSpacing: '0.12em', color: 'var(--text-muted)' }}>INSERT TO</span>
                 <select value={targetId ?? ''} onChange={e => setTargetId(e.target.value)} style={{ ...sel, minWidth: 110 }}>
                   {tracks.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
                 </select>
@@ -305,7 +305,7 @@ export default function ChordProgressionPanel({ tracks, onInsert, playNote, onCh
                   style={{
                     padding: '6px 16px', borderRadius: 3, cursor: 'pointer',
                     border: '1px solid var(--accent-purple)', background: 'rgba(155,114,255,0.12)', color: 'var(--accent-purple)',
-                    fontFamily: 'var(--font-mono)', fontSize: 8, letterSpacing: '0.18em', fontWeight: 700,
+                    fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', letterSpacing: '0.18em', fontWeight: 700,
                     opacity: targetId && chords.length ? 1 : 0.5,
                   }}
                 >

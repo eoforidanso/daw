@@ -52,11 +52,11 @@ function ParamSlider({ label, min, max, step = 0.01, value, onChange, unit = '',
     <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
         <span style={{
-          fontFamily: 'var(--font-mono)', fontSize: 7,
+          fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))',
           letterSpacing: '0.14em', color: 'var(--text-muted)',
         }}>{label}</span>
         <span style={{
-          fontFamily: 'var(--font-mono)', fontSize: 8,
+          fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))',
           color, letterSpacing: '0.05em',
         }}>{typeof value === 'number' ? (step < 1 ? value.toFixed(1) : value) : value}{unit}</span>
       </div>
@@ -167,7 +167,7 @@ export default function LFODesigner({ tracks = [], autoLanes = [], onAddAutoLane
       maxWidth: 300,
     },
     title: {
-      fontSize: 8,
+      fontSize: 'calc(8px * var(--font-scale, 1))',
       letterSpacing: '0.28em',
       color: 'var(--text-muted)',
       borderBottom: '1px solid var(--border-faint)',
@@ -185,7 +185,7 @@ export default function LFODesigner({ tracks = [], autoLanes = [], onAddAutoLane
       background: active ? 'rgba(0,212,180,0.12)' : 'var(--bg-element)',
       color: active ? 'var(--accent-cyan)' : 'var(--text-muted)',
       fontFamily: 'var(--font-mono)',
-      fontSize: 7,
+      fontSize: 'calc(7px * var(--font-scale, 1))',
       letterSpacing: '0.1em',
       cursor: 'pointer',
       transition: 'all 0.1s',
@@ -207,7 +207,7 @@ export default function LFODesigner({ tracks = [], autoLanes = [], onAddAutoLane
       borderRadius: 3,
       color: 'var(--text-primary)',
       fontFamily: 'var(--font-mono)',
-      fontSize: 8,
+      fontSize: 'calc(8px * var(--font-scale, 1))',
       padding: '0 6px',
       cursor: 'pointer',
       outline: 'none',
@@ -227,27 +227,27 @@ export default function LFODesigner({ tracks = [], autoLanes = [], onAddAutoLane
       borderRadius: 3,
       color: 'var(--accent-cyan)',
       fontFamily: 'var(--font-mono)',
-      fontSize: 9,
+      fontSize: 'calc(9px * var(--font-scale, 1))',
       letterSpacing: '0.22em',
       cursor: 'pointer',
       transition: 'background 0.1s',
     },
     statusOk: {
       fontFamily: 'var(--font-mono)',
-      fontSize: 7,
+      fontSize: 'calc(7px * var(--font-scale, 1))',
       letterSpacing: '0.12em',
       color: 'var(--accent-cyan)',
       textAlign: 'center',
     },
     statusErr: {
       fontFamily: 'var(--font-mono)',
-      fontSize: 7,
+      fontSize: 'calc(7px * var(--font-scale, 1))',
       letterSpacing: '0.12em',
       color: 'var(--accent-red)',
       textAlign: 'center',
     },
     targetLabel: {
-      fontSize: 7,
+      fontSize: 'calc(7px * var(--font-scale, 1))',
       letterSpacing: '0.14em',
       color: 'var(--text-muted)',
       marginBottom: 3,

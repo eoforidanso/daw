@@ -8,7 +8,7 @@ function btn(border, color, extra = {}) {
   return {
     padding: '6px 14px', borderRadius: 3, border: `1px solid ${border}`,
     background: 'none', color, fontFamily: 'var(--font-mono)',
-    fontSize: 7, letterSpacing: '0.14em', cursor: 'pointer', ...extra,
+    fontSize: 'calc(7px * var(--font-scale, 1))', letterSpacing: '0.14em', cursor: 'pointer', ...extra,
   };
 }
 
@@ -37,7 +37,7 @@ function BounceState({ status, pct, errMsg, blob, fmt, duration, onBounce, onReb
     <button onClick={onBounce} style={{
       width: '100%', padding: '13px', borderRadius: 4, cursor: 'pointer',
       border: `1px solid ${ACCENT}`, background: 'rgba(0,212,180,0.12)', color: ACCENT,
-      fontFamily: 'var(--font-mono)', fontSize: 9, letterSpacing: '0.25em', fontWeight: 700,
+      fontFamily: 'var(--font-mono)', fontSize: 'calc(9px * var(--font-scale, 1))', letterSpacing: '0.25em', fontWeight: 700,
     }}>
       ↓  BOUNCE TO WAV
     </button>
@@ -47,29 +47,29 @@ function BounceState({ status, pct, errMsg, blob, fmt, duration, onBounce, onReb
     <div style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '10px 14px', background: 'var(--bg-element)', borderRadius: 4, border: '1px solid var(--border-faint)' }}>
       <ProgressRing pct={pct} />
       <div>
-        <div style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: ACCENT, letterSpacing: '0.15em', fontWeight: 700 }}>RENDERING…</div>
-        <div style={{ fontFamily: 'var(--font-mono)', fontSize: 7, color: 'var(--text-muted)', letterSpacing: '0.1em', marginTop: 3 }}>
+        <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(9px * var(--font-scale, 1))', color: ACCENT, letterSpacing: '0.15em', fontWeight: 700 }}>RENDERING…</div>
+        <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.1em', marginTop: 3 }}>
           {pct < 50 ? 'Scheduling audio events' : pct < 80 ? 'Synthesizing audio' : 'Encoding WAV'}
         </div>
       </div>
-      <div style={{ marginLeft: 'auto', fontFamily: 'var(--font-mono)', fontSize: 14, color: ACCENT, fontWeight: 700 }}>{pct}%</div>
+      <div style={{ marginLeft: 'auto', fontFamily: 'var(--font-mono)', fontSize: 'calc(14px * var(--font-scale, 1))', color: ACCENT, fontWeight: 700 }}>{pct}%</div>
     </div>
   );
 
   if (status === 'done' && blob) return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', background: 'rgba(0,212,180,0.07)', borderRadius: 4, border: '1px solid rgba(0,212,180,0.25)' }}>
-        <span style={{ fontSize: 16, color: ACCENT }}>✓</span>
+        <span style={{ fontSize: 'calc(16px * var(--font-scale, 1))', color: ACCENT }}>✓</span>
         <div>
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: ACCENT, letterSpacing: '0.12em', fontWeight: 700 }}>BOUNCE COMPLETE</div>
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 6, color: 'var(--text-muted)', letterSpacing: '0.1em', marginTop: 2 }}>
+          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', color: ACCENT, letterSpacing: '0.12em', fontWeight: 700 }}>BOUNCE COMPLETE</div>
+          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(6px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.1em', marginTop: 2 }}>
             {duration} · {fmt?.label} · {(blob.size / 1048576).toFixed(1)} MB
           </div>
         </div>
       </div>
       <div style={{ display: 'flex', gap: 8 }}>
         <button onClick={onRebounce} style={{ ...btn('var(--border-default)', 'var(--text-muted)'), flex: 1 }}>RE-BOUNCE</button>
-        <button onClick={onDownload} style={{ flex: 2, padding: '10px', borderRadius: 4, cursor: 'pointer', border: `1px solid ${ACCENT}`, background: ACCENT, color: '#000', fontFamily: 'var(--font-mono)', fontSize: 8, letterSpacing: '0.2em', fontWeight: 700 }}>
+        <button onClick={onDownload} style={{ flex: 2, padding: '10px', borderRadius: 4, cursor: 'pointer', border: `1px solid ${ACCENT}`, background: ACCENT, color: '#000', fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', letterSpacing: '0.2em', fontWeight: 700 }}>
           ↓  DOWNLOAD WAV
         </button>
       </div>
@@ -78,8 +78,8 @@ function BounceState({ status, pct, errMsg, blob, fmt, duration, onBounce, onReb
 
   if (status === 'error') return (
     <div style={{ padding: '12px 14px', background: 'rgba(255,68,102,0.08)', borderRadius: 4, border: '1px solid rgba(255,68,102,0.3)' }}>
-      <div style={{ fontFamily: 'var(--font-mono)', fontSize: 7, color: 'var(--accent-red)', letterSpacing: '0.12em', marginBottom: 6 }}>RENDER FAILED</div>
-      <div style={{ fontFamily: 'var(--font-mono)', fontSize: 7, color: 'var(--text-muted)', letterSpacing: '0.08em', marginBottom: 10 }}>{errMsg}</div>
+      <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: 'var(--accent-red)', letterSpacing: '0.12em', marginBottom: 6 }}>RENDER FAILED</div>
+      <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.08em', marginBottom: 10 }}>{errMsg}</div>
       <button onClick={onRebounce} style={btn('var(--border-default)', 'var(--text-muted)')}>TRY AGAIN</button>
     </div>
   );
@@ -123,9 +123,9 @@ function StemScene({ si, label, tracks, grid, state, bars, sampleRate, projectNa
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 10px', borderRadius: 3, background: 'var(--bg-element)', border: `1px solid var(--border-faint)` }}>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: 'var(--text-primary)', letterSpacing: '0.06em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</div>
-        <div style={{ fontFamily: 'var(--font-mono)', fontSize: 6, color: 'var(--text-muted)', letterSpacing: '0.08em', marginTop: 1 }}>{activeCount}/{tracks.length} tracks active</div>
-        {status === 'error' && <div style={{ fontFamily: 'var(--font-mono)', fontSize: 6, color: 'var(--accent-red)', marginTop: 2 }}>{err}</div>}
+        <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', color: 'var(--text-primary)', letterSpacing: '0.06em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</div>
+        <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(6px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.08em', marginTop: 1 }}>{activeCount}/{tracks.length} tracks active</div>
+        {status === 'error' && <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(6px * var(--font-scale, 1))', color: 'var(--accent-red)', marginTop: 2 }}>{err}</div>}
       </div>
       <button
         onClick={() => status === 'done' ? setStatus('idle') : bounce()}
@@ -135,7 +135,7 @@ function StemScene({ si, label, tracks, grid, state, bars, sampleRate, projectNa
           border: `1px solid ${stateColor}`,
           background: status === 'done' ? 'rgba(0,212,180,0.1)' : 'none',
           color: stateColor,
-          fontFamily: 'var(--font-mono)', fontSize: 7, letterSpacing: '0.1em', flexShrink: 0,
+          fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', letterSpacing: '0.1em', flexShrink: 0,
           opacity: status === 'bouncing' ? 0.7 : 1,
         }}
       >
@@ -198,7 +198,7 @@ export default function ExportModal({ onClose, currentState, projectName = 'mix'
     borderBottom: tab === id ? '1px solid var(--bg-panel)' : '1px solid var(--border-faint)',
     background: tab === id ? 'var(--bg-panel)' : 'var(--bg-element)',
     color: tab === id ? ACCENT : 'var(--text-muted)',
-    fontFamily: 'var(--font-mono)', fontSize: 7, letterSpacing: '0.14em',
+    fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', letterSpacing: '0.14em',
     marginBottom: -1, position: 'relative',
   });
 
@@ -213,8 +213,8 @@ export default function ExportModal({ onClose, currentState, projectName = 'mix'
         <div style={{ borderTop: `3px solid ${ACCENT}` }} />
         <div style={{ padding: '16px 20px 13px', borderBottom: '1px solid var(--border-faint)', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexShrink: 0 }}>
           <div>
-            <div style={{ fontFamily: 'var(--font-mono)', fontSize: 7, letterSpacing: '0.35em', color: 'var(--text-muted)', marginBottom: 4 }}>VOID STATION</div>
-            <div style={{ fontFamily: 'var(--font-mono)', fontSize: 13, letterSpacing: '0.18em', color: 'var(--text-bright)', fontWeight: 700 }}>EXPORT / BOUNCE</div>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', letterSpacing: '0.35em', color: 'var(--text-muted)', marginBottom: 4 }}>VOID STATION</div>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(13px * var(--font-scale, 1))', letterSpacing: '0.18em', color: 'var(--text-bright)', fontWeight: 700 }}>EXPORT / BOUNCE</div>
           </div>
           <button onClick={onClose} style={{ ...btn('var(--border-faint)', 'var(--text-muted)'), padding: '4px 8px' }}>✕</button>
         </div>
@@ -224,18 +224,18 @@ export default function ExportModal({ onClose, currentState, projectName = 'mix'
             {/* Project info */}
             <div style={{ background: 'var(--bg-element)', border: '1px solid var(--border-faint)', borderRadius: 4, padding: '10px 14px', marginBottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
-                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: 'var(--text-bright)', fontWeight: 700, letterSpacing: '0.06em' }}>{projectName ?? 'Untitled'}</div>
-                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 6, color: 'var(--text-muted)', letterSpacing: '0.1em', marginTop: 2 }}>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(9px * var(--font-scale, 1))', color: 'var(--text-bright)', fontWeight: 700, letterSpacing: '0.06em' }}>{projectName ?? 'Untitled'}</div>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(6px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.1em', marginTop: 2 }}>
                   {currentState?.bpm ?? 128} BPM · {(currentState?.tracks ?? []).length} tracks
                   {hasSteps && ' · drum patterns'}{hasClips && ' · MIDI clips'}
                 </div>
               </div>
-              <div style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: ACCENT, letterSpacing: '0.1em' }}>{duration}</div>
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(11px * var(--font-scale, 1))', color: ACCENT, letterSpacing: '0.1em' }}>{duration}</div>
             </div>
 
             {/* Length */}
             <div style={{ marginBottom: 14 }}>
-              <div style={{ fontFamily: 'var(--font-mono)', fontSize: 7, letterSpacing: '0.2em', color: 'var(--text-muted)', marginBottom: 7 }}>LENGTH</div>
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', letterSpacing: '0.2em', color: 'var(--text-muted)', marginBottom: 7 }}>LENGTH</div>
               <div style={{ display: 'flex', gap: 6 }}>
                 {BAR_OPTIONS.map(b => (
                   <button key={b} onClick={() => setBars(b)} style={{
@@ -243,7 +243,7 @@ export default function ExportModal({ onClose, currentState, projectName = 'mix'
                     border: `1px solid ${bars === b ? ACCENT : 'var(--border-default)'}`,
                     background: bars === b ? 'rgba(0,212,180,0.1)' : 'none',
                     color: bars === b ? ACCENT : 'var(--text-muted)',
-                    fontFamily: 'var(--font-mono)', fontSize: 8, letterSpacing: '0.1em',
+                    fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', letterSpacing: '0.1em',
                     fontWeight: bars === b ? 700 : 400,
                   }}>{b} bars</button>
                 ))}
@@ -252,7 +252,7 @@ export default function ExportModal({ onClose, currentState, projectName = 'mix'
 
             {/* Format */}
             <div style={{ marginBottom: 16 }}>
-              <div style={{ fontFamily: 'var(--font-mono)', fontSize: 7, letterSpacing: '0.2em', color: 'var(--text-muted)', marginBottom: 7 }}>FORMAT</div>
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', letterSpacing: '0.2em', color: 'var(--text-muted)', marginBottom: 7 }}>FORMAT</div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
                 {FORMAT_OPTIONS.map(f => (
                   <label key={f.id} style={{
@@ -261,7 +261,7 @@ export default function ExportModal({ onClose, currentState, projectName = 'mix'
                     background: fmt === f.id ? 'rgba(0,212,180,0.06)' : 'var(--bg-element)',
                   }}>
                     <input type="radio" name="fmt" value={f.id} checked={fmt === f.id} onChange={() => setFmt(f.id)} style={{ accentColor: 'var(--accent-cyan)' }} />
-                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: fmt === f.id ? ACCENT : 'var(--text-secondary)', letterSpacing: '0.08em' }}>{f.label}</span>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', color: fmt === f.id ? ACCENT : 'var(--text-secondary)', letterSpacing: '0.08em' }}>{f.label}</span>
                   </label>
                 ))}
               </div>
@@ -290,7 +290,7 @@ export default function ExportModal({ onClose, currentState, projectName = 'mix'
 
             {tab === 'midi' && hasMidi && (
               <div>
-                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 6, color: 'var(--text-muted)', letterSpacing: '0.12em', marginBottom: 10 }}>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(6px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.12em', marginBottom: 10 }}>
                   EXPORT MIDI CLIPS AS STANDARD .MID FILES — IMPORT INTO ANY DAW.
                 </div>
                 <button
@@ -298,7 +298,7 @@ export default function ExportModal({ onClose, currentState, projectName = 'mix'
                   style={{
                     width: '100%', padding: '10px', borderRadius: 4, cursor: 'pointer', marginBottom: 10,
                     border: `1px solid ${ACCENT}`, background: `${ACCENT}18`, color: ACCENT,
-                    fontFamily: 'var(--font-mono)', fontSize: 8, letterSpacing: '0.2em', fontWeight: 700,
+                    fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', letterSpacing: '0.2em', fontWeight: 700,
                   }}
                 >
                   ↓  EXPORT ALL CLIPS AS ONE .MID
@@ -312,10 +312,10 @@ export default function ExportModal({ onClose, currentState, projectName = 'mix'
                     }}>
                       <div style={{ width: 8, height: 8, borderRadius: '50%', background: clip.color ?? ACCENT, flexShrink: 0 }} />
                       <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           {clip.name ?? 'Clip'}
                         </div>
-                        <div style={{ fontFamily: 'var(--font-mono)', fontSize: 6, color: 'var(--text-muted)', marginTop: 1 }}>
+                        <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(6px * var(--font-scale, 1))', color: 'var(--text-muted)', marginTop: 1 }}>
                           {clip.notes?.length ?? 0} notes · beat {clip.startBeat ?? 0}
                         </div>
                       </div>
@@ -324,7 +324,7 @@ export default function ExportModal({ onClose, currentState, projectName = 'mix'
                         style={{
                           padding: '3px 10px', borderRadius: 3, cursor: 'pointer',
                           border: `1px solid ${ACCENT}55`, background: 'none', color: ACCENT,
-                          fontFamily: 'var(--font-mono)', fontSize: 7, letterSpacing: '0.1em', flexShrink: 0,
+                          fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', letterSpacing: '0.1em', flexShrink: 0,
                         }}
                       >
                         ↓ .MID
@@ -337,7 +337,7 @@ export default function ExportModal({ onClose, currentState, projectName = 'mix'
 
             {hasScenes && tab === 'stems' && (
               <div>
-                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 6, color: 'var(--text-muted)', letterSpacing: '0.12em', marginBottom: 10 }}>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(6px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.12em', marginBottom: 10 }}>
                   EXPORT EACH SCENE AS A SEPARATE WAV — only the active tracks in each scene are rendered.
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>

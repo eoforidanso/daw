@@ -97,7 +97,7 @@ function Pill({ active, color = 'var(--accent-cyan)', onClick, children }) {
       border: `1px solid ${active ? color : 'var(--border-subtle)'}`,
       background: active ? `${color}22` : 'var(--bg-element)',
       color: active ? color : 'var(--text-muted)',
-      fontFamily: 'var(--font-mono)', fontSize: 8,
+      fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))',
     }}>{children}</button>
   );
 }
@@ -142,16 +142,16 @@ export default function SongSeedPanel({ tracks, arpChord, onStepsChange, dispatc
     <div style={{ padding: '10px 14px', height: '100%', overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 12 }}>
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, letterSpacing: '0.18em', color: 'var(--accent-cyan)' }}>SONG SEED</span>
-        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: 'var(--text-muted)', background: 'var(--bg-element)', padding: '1px 6px', borderRadius: 3, border: '1px solid var(--border-subtle)' }}>
+        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(10px * var(--font-scale, 1))', letterSpacing: '0.18em', color: 'var(--accent-cyan)' }}>SONG SEED</span>
+        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', color: 'var(--text-muted)', background: 'var(--bg-element)', padding: '1px 6px', borderRadius: 3, border: '1px solid var(--border-subtle)' }}>
           CHORD: {chord.map(pitchName).join(' · ')}
         </span>
-        {inserted && <span style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: '#00ff88' }}>✓ INSERTED</span>}
+        {inserted && <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', color: '#00ff88' }}>✓ INSERTED</span>}
       </div>
 
       {/* Genre grid */}
       <div>
-        <div style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: 'var(--text-muted)', letterSpacing: '0.1em', marginBottom: 5 }}>GENRE</div>
+        <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.1em', marginBottom: 5 }}>GENRE</div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
           {GENRES.map(g => <Pill key={g} active={genre === g} onClick={() => setGenre(g)}>{g}</Pill>)}
         </div>
@@ -159,11 +159,11 @@ export default function SongSeedPanel({ tracks, arpChord, onStepsChange, dispatc
 
       {/* Complexity row */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: 'var(--text-muted)', letterSpacing: '0.1em' }}>COMPLEXITY</span>
+        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.1em' }}>COMPLEXITY</span>
         {[['drums','DRUMS ONLY'],['bass','+ BASS'],['full','FULL']].map(([v, l]) => (
           <Pill key={v} active={complexity === v} color="var(--accent-purple)" onClick={() => setComplexity(v)}>{l}</Pill>
         ))}
-        <button onClick={generate} style={{ marginLeft: 'auto', height: 26, padding: '0 18px', borderRadius: 4, cursor: 'pointer', border: '1px solid var(--accent-cyan)', background: 'var(--accent-cyan-glow)', color: 'var(--accent-cyan)', fontFamily: 'var(--font-mono)', fontSize: 10, letterSpacing: '0.08em', fontWeight: 600 }}>
+        <button onClick={generate} style={{ marginLeft: 'auto', height: 26, padding: '0 18px', borderRadius: 4, cursor: 'pointer', border: '1px solid var(--accent-cyan)', background: 'var(--accent-cyan-glow)', color: 'var(--accent-cyan)', fontFamily: 'var(--font-mono)', fontSize: 'calc(10px * var(--font-scale, 1))', letterSpacing: '0.08em', fontWeight: 600 }}>
           ⚡ GENERATE
         </button>
       </div>
@@ -173,13 +173,13 @@ export default function SongSeedPanel({ tracks, arpChord, onStepsChange, dispatc
           <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap', alignItems: 'flex-start' }}>
             {/* Drum grid preview */}
             <div>
-              <div style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: 'var(--text-muted)', letterSpacing: '0.1em', marginBottom: 5 }}>
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.1em', marginBottom: 5 }}>
                 DRUMS — <span style={{ color: 'var(--accent-cyan)' }}>{seed.drumPattern.name}</span>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
                 {ROW_ORDER.map(row => (
                   <div key={row} style={{ display: 'flex', gap: 2, alignItems: 'center' }}>
-                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: 7, color: ROW_COLORS[row], width: 42, flexShrink: 0 }}>{row}</span>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: ROW_COLORS[row], width: 42, flexShrink: 0 }}>{row}</span>
                     {(seed.drumPattern.steps[row] ?? Array(16).fill(false)).map((on, i) => (
                       <div key={i} style={{ width: 10, height: 10, borderRadius: 2, background: on ? ROW_COLORS[row] : 'var(--bg-element)', border: `1px solid ${on ? ROW_COLORS[row] : 'var(--border-subtle)'}`, marginLeft: i % 4 === 0 && i > 0 ? 4 : 0, flexShrink: 0 }} />
                     ))}
@@ -191,10 +191,10 @@ export default function SongSeedPanel({ tracks, arpChord, onStepsChange, dispatc
             {/* Bass notes */}
             {seed.bass.length > 0 && (
               <div>
-                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: 'var(--text-muted)', letterSpacing: '0.1em', marginBottom: 5 }}>BASS — {seed.bass.length} NOTES</div>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.1em', marginBottom: 5 }}>BASS — {seed.bass.length} NOTES</div>
                 <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap', maxWidth: 180 }}>
                   {seed.bass.map((n, i) => (
-                    <div key={i} style={{ padding: '2px 6px', borderRadius: 3, background: 'rgba(255,107,53,0.18)', border: '1px solid #ff6b35', fontFamily: 'var(--font-mono)', fontSize: 7, color: '#ff6b35' }}>{pitchName(n.pitch)}</div>
+                    <div key={i} style={{ padding: '2px 6px', borderRadius: 3, background: 'rgba(255,107,53,0.18)', border: '1px solid #ff6b35', fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: '#ff6b35' }}>{pitchName(n.pitch)}</div>
                   ))}
                 </div>
               </div>
@@ -203,10 +203,10 @@ export default function SongSeedPanel({ tracks, arpChord, onStepsChange, dispatc
             {/* Chord voicing */}
             {seed.chords.length > 0 && (
               <div>
-                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: 'var(--text-muted)', letterSpacing: '0.1em', marginBottom: 5 }}>CHORDS — {Math.round(seed.chords.length / (chord.length || 1))} STABS</div>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.1em', marginBottom: 5 }}>CHORDS — {Math.round(seed.chords.length / (chord.length || 1))} STABS</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                   {chord.map((p, i) => (
-                    <div key={i} style={{ padding: '2px 6px', borderRadius: 3, background: 'rgba(74,158,255,0.18)', border: '1px solid #4a9eff', fontFamily: 'var(--font-mono)', fontSize: 7, color: '#4a9eff', display: 'inline-flex', width: 'fit-content' }}>{pitchName(p)}</div>
+                    <div key={i} style={{ padding: '2px 6px', borderRadius: 3, background: 'rgba(74,158,255,0.18)', border: '1px solid #4a9eff', fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: '#4a9eff', display: 'inline-flex', width: 'fit-content' }}>{pitchName(p)}</div>
                   ))}
                 </div>
               </div>
@@ -215,7 +215,7 @@ export default function SongSeedPanel({ tracks, arpChord, onStepsChange, dispatc
             {/* Lead motif mini-roll */}
             {seed.lead.length > 0 && (
               <div>
-                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: 'var(--text-muted)', letterSpacing: '0.1em', marginBottom: 5 }}>LEAD — {seed.lead.length} NOTES</div>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.1em', marginBottom: 5 }}>LEAD — {seed.lead.length} NOTES</div>
                 <div style={{ position: 'relative', width: 180, height: 44, background: 'var(--bg-element)', borderRadius: 4, overflow: 'hidden', border: '1px solid var(--border-subtle)' }}>
                   {/* Beat lines */}
                   {[0,1,2,3].map(b => (
@@ -237,7 +237,7 @@ export default function SongSeedPanel({ tracks, arpChord, onStepsChange, dispatc
             border: `1px solid ${inserted ? '#00ff88' : 'var(--accent-purple)'}`,
             background: inserted ? 'rgba(0,255,136,0.12)' : 'rgba(138,43,226,0.15)',
             color: inserted ? '#00ff88' : 'var(--accent-purple)',
-            fontFamily: 'var(--font-mono)', fontSize: 10, letterSpacing: '0.08em', fontWeight: 600,
+            fontFamily: 'var(--font-mono)', fontSize: 'calc(10px * var(--font-scale, 1))', letterSpacing: '0.08em', fontWeight: 600,
           }}>
             {inserted ? '✓ INSERTED' : '▶ INSERT INTO TRACKS'}
           </button>

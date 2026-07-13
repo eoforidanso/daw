@@ -73,7 +73,7 @@ function SourceDestBadge({ slot, tracks }) {
       display: 'flex',
       alignItems: 'center',
       gap: 3,
-      fontSize: 8,
+      fontSize: 'calc(8px * var(--font-scale, 1))',
       fontFamily: 'var(--font-mono)',
       whiteSpace: 'nowrap',
     }}>
@@ -99,7 +99,7 @@ function SourceDestBadge({ slot, tracks }) {
       }}>
         {destTrack ? destTrack.name : '?'}
       </span>
-      <span style={{ color: 'var(--text-dim, #666)', fontSize: 7 }}>{paramLabel}</span>
+      <span style={{ color: 'var(--text-dim, #666)', fontSize: 'calc(7px * var(--font-scale, 1))' }}>{paramLabel}</span>
     </div>
   );
 }
@@ -117,7 +117,7 @@ const selectStyle = {
   border: '1px solid var(--border-dim, #333)',
   color: 'var(--text-primary, #e0e0e0)',
   fontFamily: 'var(--font-mono)',
-  fontSize: 10,
+  fontSize: 'calc(10px * var(--font-scale, 1))',
   padding: '1px 2px',
   borderRadius: 2,
   cursor: 'pointer',
@@ -131,7 +131,7 @@ const rateInputStyle = {
   border: '1px solid var(--border-dim, #333)',
   color: 'var(--text-primary, #e0e0e0)',
   fontFamily: 'var(--font-mono)',
-  fontSize: 10,
+  fontSize: 'calc(10px * var(--font-scale, 1))',
   width: 38,
   padding: '1px 3px',
   borderRadius: 2,
@@ -193,10 +193,10 @@ export default function ModMatrix({ tracks = [], onModSlotsChange }) {
         borderBottom: '1px solid var(--border-dim, #2a2a2a)',
         marginBottom: 4,
       }}>
-        <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.12em', color: 'var(--text-primary, #e0e0e0)' }}>
+        <span style={{ fontSize: 'calc(10px * var(--font-scale, 1))', fontWeight: 700, letterSpacing: '0.12em', color: 'var(--text-primary, #e0e0e0)' }}>
           MOD MATRIX
         </span>
-        <span style={{ fontSize: 9, color: enabledCount > 0 ? 'var(--accent-cyan)' : 'var(--text-dim, #666)' }}>
+        <span style={{ fontSize: 'calc(9px * var(--font-scale, 1))', color: enabledCount > 0 ? 'var(--accent-cyan)' : 'var(--text-dim, #666)' }}>
           {enabledCount}/{SLOT_COUNT} ACTIVE
         </span>
       </div>
@@ -220,7 +220,7 @@ export default function ModMatrix({ tracks = [], onModSlotsChange }) {
                 <th key={i} style={{
                   padding: '0 4px',
                   textAlign: 'left',
-                  fontSize: 8,
+                  fontSize: 'calc(8px * var(--font-scale, 1))',
                   fontWeight: 600,
                   letterSpacing: '0.1em',
                   color: 'var(--text-dim, #666)',
@@ -252,7 +252,7 @@ export default function ModMatrix({ tracks = [], onModSlotsChange }) {
       {/* Footer hint */}
       <div style={{
         padding: '4px 10px 0',
-        fontSize: 8,
+        fontSize: 'calc(8px * var(--font-scale, 1))',
         color: 'var(--text-dim, #555)',
         borderTop: '1px solid var(--border-dim, #1e1e1e)',
         marginTop: 2,
@@ -316,7 +316,7 @@ function SlotCells({ slot, tracks, onUpdate }) {
       {/* 3 — rate */}
       <td style={{ ...tdStyle, minWidth: 60 }}>
         {isLFO ? (
-          <label style={{ display: 'flex', alignItems: 'center', gap: 2, fontSize: 9, color: 'var(--text-dim, #888)' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 2, fontSize: 'calc(9px * var(--font-scale, 1))', color: 'var(--text-dim, #888)' }}>
             <input
               type="number"
               min={0.1}
@@ -333,12 +333,12 @@ function SlotCells({ slot, tracks, onUpdate }) {
             <span>Hz</span>
           </label>
         ) : (
-          <span style={{ color: 'var(--text-dim, #555)', fontSize: 9 }}>—</span>
+          <span style={{ color: 'var(--text-dim, #555)', fontSize: 'calc(9px * var(--font-scale, 1))' }}>—</span>
         )}
       </td>
 
       {/* 4 — arrow */}
-      <td style={{ ...tdStyle, color: 'var(--text-dim, #666)', fontSize: 11, textAlign: 'center' }}>→</td>
+      <td style={{ ...tdStyle, color: 'var(--text-dim, #666)', fontSize: 'calc(11px * var(--font-scale, 1))', textAlign: 'center' }}>→</td>
 
       {/* 5 — track */}
       <td style={tdStyle}>
@@ -387,7 +387,7 @@ function SlotCells({ slot, tracks, onUpdate }) {
             }}
             disabled={!slot.enabled}
           />
-          <span style={{ fontSize: 9, color: depthColor, minWidth: 36, textAlign: 'right' }}>
+          <span style={{ fontSize: 'calc(9px * var(--font-scale, 1))', color: depthColor, minWidth: 36, textAlign: 'right' }}>
             {depthPct}
           </span>
         </div>

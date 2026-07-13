@@ -49,6 +49,11 @@ export default function App() {
   const [tracks, setTracks]       = useState([]);
   const [bpm, setBpm]             = useState(128);
   const [centerTab, setCenterTab] = useState('arrange');
+  const [highVis, setHighVis] = useState(() => localStorage.getItem('void-station-high-vis') === '1');
+  useEffect(() => {
+    document.body.classList.toggle('high-visibility', highVis);
+    localStorage.setItem('void-station-high-vis', highVis ? '1' : '0');
+  }, [highVis]);
   const [bottomTab, setBottomTab]       = useState('mixer');
   const [microTourTab, setMicroTourTab] = useState(null);
   const prevBottomTab                   = useRef(null);
@@ -273,6 +278,7 @@ export default function App() {
       <TransportBar
         isPlaying={daw.isPlaying}
         onPlayToggle={() => daw.setIsPlaying(!daw.isPlaying)}
+        isRecording={daw.isRecording}
         bpm={bpm}
         onBpmChange={setBpm}
         projectName={daw.projectName}
@@ -284,6 +290,8 @@ export default function App() {
         autoRecording={daw.autoRecording}
         onAutoRecordToggle={() => daw.setAutoRecording(v => !v)}
         onStemExport={handleStemExport}
+        highVis={highVis}
+        onHighVisToggle={() => setHighVis(v => !v)}
       />
 
       <div className="daw-workspace">
@@ -294,13 +302,13 @@ export default function App() {
           ))}
           {daw.midiInputs.length > 0 && (
             <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6, paddingRight: 10 }}>
-              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: 'var(--accent-purple)', letterSpacing: '0.12em' }}>
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', color: 'var(--accent-purple)', letterSpacing: '0.12em' }}>
                 ◆ MIDI
               </span>
               <select
                 value={daw.selectedMidiId ?? ''}
                 onChange={e => daw.selectMidiInput(e.target.value)}
-                style={{ fontSize: 8, fontFamily: 'var(--font-mono)', background: 'var(--bg-element)', color: 'var(--text-secondary)', border: '1px solid var(--border-default)', borderRadius: 2, padding: '1px 4px' }}
+                style={{ fontSize: 'calc(8px * var(--font-scale, 1))', fontFamily: 'var(--font-mono)', background: 'var(--bg-element)', color: 'var(--text-secondary)', border: '1px solid var(--border-default)', borderRadius: 2, padding: '1px 4px' }}
               >
                 {daw.midiInputs.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
               </select>
@@ -389,7 +397,7 @@ export default function App() {
               onClick={() => handleBottomTab(id)}>{label}</button>
           ))}
           {daw.inputActive && (
-            <div style={{ display:'flex', alignItems:'center', gap:5, marginLeft:'auto', paddingRight:12, fontFamily:'var(--font-mono)', fontSize:9, letterSpacing:'0.15em', color:'var(--accent-red)' }}>
+            <div style={{ display:'flex', alignItems:'center', gap:5, marginLeft:'auto', paddingRight:12, fontFamily:'var(--font-mono)', fontSize: 'calc(9px * var(--font-scale, 1))', letterSpacing:'0.15em', color:'var(--accent-red)' }}>
               <span style={{ width:7, height:7, borderRadius:'50%', background:'var(--accent-red)', boxShadow:'0 0 6px var(--accent-red)', animation:'blink 1s step-start infinite' }} />
               INPUT ARMED
             </div>
@@ -420,14 +428,14 @@ export default function App() {
             <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
               {/* Chord mode bar */}
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 12px', borderBottom: '1px solid var(--border-faint)', flexShrink: 0 }}>
-                <span style={{ fontFamily: 'var(--font-mono)', fontSize: 7, letterSpacing: '0.15em', color: 'var(--text-muted)' }}>CHORD MODE</span>
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', letterSpacing: '0.15em', color: 'var(--text-muted)' }}>CHORD MODE</span>
                 <button onClick={() => daw.setChordMode(c => ({ ...c, enabled: !c.enabled }))}
-                  style={{ height: 18, padding: '0 8px', borderRadius: 2, border: `1px solid ${daw.chordMode.enabled ? 'var(--accent-cyan)' : 'var(--border-default)'}`, background: daw.chordMode.enabled ? 'rgba(0,212,180,0.15)' : 'var(--bg-element)', color: daw.chordMode.enabled ? 'var(--accent-cyan)' : 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: 7, cursor: 'pointer' }}>
+                  style={{ height: 18, padding: '0 8px', borderRadius: 2, border: `1px solid ${daw.chordMode.enabled ? 'var(--accent-cyan)' : 'var(--border-default)'}`, background: daw.chordMode.enabled ? 'rgba(0,212,180,0.15)' : 'var(--bg-element)', color: daw.chordMode.enabled ? 'var(--accent-cyan)' : 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', cursor: 'pointer' }}>
                   {daw.chordMode.enabled ? 'ON' : 'OFF'}
                 </button>
                 {daw.chordMode.enabled && ['maj','min','dom7','maj7','min7','sus4','dim','aug'].map(t => (
                   <button key={t} onClick={() => daw.setChordMode(c => ({ ...c, type: t }))}
-                    style={{ height: 18, padding: '0 6px', borderRadius: 2, border: `1px solid ${daw.chordMode.type === t ? 'var(--accent-purple)' : 'var(--border-faint)'}`, background: daw.chordMode.type === t ? 'rgba(155,114,255,0.15)' : 'transparent', color: daw.chordMode.type === t ? 'var(--accent-purple)' : 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: 7, cursor: 'pointer' }}>
+                    style={{ height: 18, padding: '0 6px', borderRadius: 2, border: `1px solid ${daw.chordMode.type === t ? 'var(--accent-purple)' : 'var(--border-faint)'}`, background: daw.chordMode.type === t ? 'rgba(155,114,255,0.15)' : 'transparent', color: daw.chordMode.type === t ? 'var(--accent-purple)' : 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', cursor: 'pointer' }}>
                     {t}
                   </button>
                 ))}

@@ -177,7 +177,7 @@ export default function MelodicSequencer({ clips, tracks, onUpdateClip }) {
 
       {/* ── Header ── */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <span style={{ fontSize: 9, letterSpacing: '0.18em', color: 'var(--text-muted)' }}>
+        <span style={{ fontSize: 'calc(9px * var(--font-scale, 1))', letterSpacing: '0.18em', color: 'var(--text-muted)' }}>
           MELODIC SEQUENCER — 16 STEPS / 2 OCT
         </span>
         <div style={{ display: 'flex', gap: 5 }}>
@@ -204,7 +204,7 @@ export default function MelodicSequencer({ clips, tracks, onUpdateClip }) {
                 <div key={col} style={{
                   width:     CELL_SIZE,
                   textAlign: 'center',
-                  fontSize:  7,
+                  fontSize: 'calc(7px * var(--font-scale, 1))',
                   color:     label ? 'var(--text-secondary)' : 'transparent',
                   borderLeft: col % 4 === 0 && col > 0 ? '1px solid var(--border-subtle)' : 'none',
                 }}>
@@ -230,7 +230,7 @@ export default function MelodicSequencer({ clips, tracks, onUpdateClip }) {
               <div style={{
                 width:     LABEL_W,
                 flexShrink: 0,
-                fontSize:   8,
+                fontSize: 'calc(8px * var(--font-scale, 1))',
                 textAlign:  'right',
                 paddingRight: 5,
                 color:      showLabel ? 'var(--text-secondary)' : 'transparent',
@@ -267,7 +267,7 @@ export default function MelodicSequencer({ clips, tracks, onUpdateClip }) {
       {/* ── Track selector ── */}
       {melodicTracks.length > 0 ? (
         <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 4 }}>
-          <span style={{ fontSize: 8, color: 'var(--text-muted)', letterSpacing: '0.15em', alignSelf: 'center' }}>
+          <span style={{ fontSize: 'calc(8px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.15em', alignSelf: 'center' }}>
             TRACK
           </span>
           {melodicTracks.map(track => {
@@ -283,7 +283,7 @@ export default function MelodicSequencer({ clips, tracks, onUpdateClip }) {
                   background:    active ? `${track.color}22` : 'var(--bg-element)',
                   color:         active ? track.color : 'var(--text-muted)',
                   fontFamily:   'var(--font-mono)',
-                  fontSize:      9,
+                  fontSize: 'calc(9px * var(--font-scale, 1))',
                   cursor:       'pointer',
                   transition:   'all 0.1s',
                   letterSpacing: '0.05em',
@@ -295,7 +295,7 @@ export default function MelodicSequencer({ clips, tracks, onUpdateClip }) {
           })}
         </div>
       ) : (
-        <div style={{ fontSize: 9, color: 'var(--text-muted)', fontStyle: 'italic', marginTop: 4 }}>
+        <div style={{ fontSize: 'calc(9px * var(--font-scale, 1))', color: 'var(--text-muted)', fontStyle: 'italic', marginTop: 4 }}>
           No melodic tracks available.
         </div>
       )}
@@ -318,7 +318,7 @@ function ActionBtn({ label, onClick, color, disabled, highlight }) {
         background:    highlight && !disabled ? `${color}22` : 'var(--bg-element)',
         color:         disabled ? 'var(--text-muted)' : color,
         fontFamily:   'var(--font-mono)',
-        fontSize:      8,
+        fontSize: 'calc(8px * var(--font-scale, 1))',
         cursor:        disabled ? 'not-allowed' : 'pointer',
         letterSpacing: '0.12em',
         opacity:       disabled ? 0.5 : 1,

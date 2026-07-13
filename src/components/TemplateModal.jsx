@@ -5,7 +5,7 @@ import { AutoSave } from '../audio/AutoSave.js';
 function TrackPills({ tracks }) {
   if (!tracks?.length) {
     return (
-      <div style={{ fontFamily: 'var(--font-mono)', fontSize: 7, color: 'var(--text-muted)', marginTop: 10, letterSpacing: '0.08em' }}>
+      <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: 'var(--text-muted)', marginTop: 10, letterSpacing: '0.08em' }}>
         No tracks — add your own
       </div>
     );
@@ -17,7 +17,7 @@ function TrackPills({ tracks }) {
           key={t.id}
           title={t.name}
           style={{
-            fontFamily: 'var(--font-mono)', fontSize: 6, letterSpacing: '0.08em',
+            fontFamily: 'var(--font-mono)', fontSize: 'calc(6px * var(--font-scale, 1))', letterSpacing: '0.08em',
             padding: '2px 6px', borderRadius: 2,
             background: t.color + '22', color: t.color,
             border: `1px solid ${t.color}44`,
@@ -44,10 +44,10 @@ function RecentCard({ entry, onRestore }) {
       onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--accent-cyan)'; }}
       onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--border-faint)'; }}
     >
-      <div style={{ fontFamily: 'var(--font-mono)', fontSize: 8, letterSpacing: '0.1em', color: 'var(--text-bright)', marginBottom: 3, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 120 }}>
+      <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', letterSpacing: '0.1em', color: 'var(--text-bright)', marginBottom: 3, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 120 }}>
         {entry.projectName ?? 'Untitled'}
       </div>
-      <div style={{ fontFamily: 'var(--font-mono)', fontSize: 6, color: 'var(--text-muted)', letterSpacing: '0.08em', marginBottom: 6 }}>
+      <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(6px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.08em', marginBottom: 6 }}>
         {entry.bpm} BPM · {AutoSave.relativeTime(entry.savedAt)}
       </div>
       <div style={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
@@ -81,13 +81,13 @@ export default function TemplateModal({ onSelect, recents = [] }) {
       }}>
         {/* Header */}
         <div style={{ padding: '18px 24px 14px', borderBottom: '1px solid var(--border-faint)' }}>
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 7, letterSpacing: '0.35em', color: 'var(--text-muted)', marginBottom: 5 }}>
+          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', letterSpacing: '0.35em', color: 'var(--text-muted)', marginBottom: 5 }}>
             VOID STATION
           </div>
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 15, letterSpacing: '0.2em', color: 'var(--text-bright)', fontWeight: 700 }}>
+          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(15px * var(--font-scale, 1))', letterSpacing: '0.2em', color: 'var(--text-bright)', fontWeight: 700 }}>
             NEW PROJECT
           </div>
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: 'var(--text-muted)', marginTop: 4, letterSpacing: '0.1em' }}>
+          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', color: 'var(--text-muted)', marginTop: 4, letterSpacing: '0.1em' }}>
             Choose a template to get started
           </div>
         </div>
@@ -95,7 +95,7 @@ export default function TemplateModal({ onSelect, recents = [] }) {
         {/* Recent sessions */}
         {recents.length > 0 && (
           <div style={{ padding: '12px 20px 0' }}>
-            <div style={{ fontFamily: 'var(--font-mono)', fontSize: 7, letterSpacing: '0.22em', color: 'var(--text-muted)', marginBottom: 8 }}>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', letterSpacing: '0.22em', color: 'var(--text-muted)', marginBottom: 8 }}>
               RECENT SESSIONS
             </div>
             <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 12, borderBottom: '1px solid var(--border-faint)' }}>
@@ -109,7 +109,7 @@ export default function TemplateModal({ onSelect, recents = [] }) {
         {/* Template section header */}
         <div style={{ padding: `${recents.length ? '10' : '0'}px 20px 0` }}>
           {recents.length > 0 && (
-            <div style={{ fontFamily: 'var(--font-mono)', fontSize: 7, letterSpacing: '0.22em', color: 'var(--text-muted)', marginBottom: 8, paddingTop: 4 }}>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', letterSpacing: '0.22em', color: 'var(--text-muted)', marginBottom: 8, paddingTop: 4 }}>
               NEW FROM TEMPLATE
             </div>
           )}
@@ -135,16 +135,16 @@ export default function TemplateModal({ onSelect, recents = [] }) {
                 }}
               >
                 <div style={{
-                  fontFamily: 'var(--font-mono)', fontSize: 9, letterSpacing: '0.1em', fontWeight: 700,
+                  fontFamily: 'var(--font-mono)', fontSize: 'calc(9px * var(--font-scale, 1))', letterSpacing: '0.1em', fontWeight: 700,
                   color: isSelected ? t.accent : 'var(--text-primary)',
                   marginBottom: 4, transition: 'color 0.12s',
                 }}>
                   {t.name}
                 </div>
-                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 6, color: 'var(--text-muted)', letterSpacing: '0.08em' }}>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(6px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.08em' }}>
                   {t.bpm} BPM
                 </div>
-                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 6, color: 'var(--text-muted)', letterSpacing: '0.08em' }}>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(6px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.08em' }}>
                   {t.tracks.length ? `${t.tracks.length} tracks` : 'blank'}
                 </div>
                 <div style={{ display: 'flex', gap: 2, flexWrap: 'wrap', marginTop: 8 }}>
@@ -162,10 +162,10 @@ export default function TemplateModal({ onSelect, recents = [] }) {
 
         {/* Detail panel */}
         <div style={{ margin: '0 20px 16px', padding: '12px 16px', background: 'var(--bg-element)', borderRadius: 4, border: `1px solid ${tpl.accent}30`, borderLeft: `3px solid ${tpl.accent}` }}>
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: tpl.accent, letterSpacing: '0.18em', marginBottom: 5 }}>
+          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', color: tpl.accent, letterSpacing: '0.18em', marginBottom: 5 }}>
             {tpl.name.toUpperCase()} · {tpl.bpm} BPM
           </div>
-          <div style={{ fontFamily: 'var(--font-sans)', fontSize: 11, color: 'var(--text-secondary)', lineHeight: 1.6, marginBottom: 6 }}>
+          <div style={{ fontFamily: 'var(--font-sans)', fontSize: 'calc(11px * var(--font-scale, 1))', color: 'var(--text-secondary)', lineHeight: 1.6, marginBottom: 6 }}>
             {tpl.description}
           </div>
           <TrackPills tracks={tpl.tracks} />
@@ -183,7 +183,7 @@ export default function TemplateModal({ onSelect, recents = [] }) {
               padding: '8px 18px', borderRadius: 3,
               border: '1px solid var(--border-default)', background: 'none',
               color: 'var(--text-muted)', fontFamily: 'var(--font-mono)',
-              fontSize: 8, letterSpacing: '0.15em', cursor: 'pointer',
+              fontSize: 'calc(8px * var(--font-scale, 1))', letterSpacing: '0.15em', cursor: 'pointer',
             }}
           >
             SKIP
@@ -194,7 +194,7 @@ export default function TemplateModal({ onSelect, recents = [] }) {
               padding: '10px 32px', borderRadius: 4,
               border: `1px solid ${tpl.accent}`,
               background: tpl.accent + '18', color: tpl.accent,
-              fontFamily: 'var(--font-mono)', fontSize: 9,
+              fontFamily: 'var(--font-mono)', fontSize: 'calc(9px * var(--font-scale, 1))',
               letterSpacing: '0.25em', cursor: 'pointer', fontWeight: 700,
             }}
           >

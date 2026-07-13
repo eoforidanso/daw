@@ -250,7 +250,7 @@ export default function PianoRoll({ notes = [], onAddNote, onRemoveNote, onUpdat
                 onMouseDown={(e) => handleNoteMouseDown(e, note)}
                 onContextMenu={(e) => handleNoteRightClick(e, note)}
               >
-                <span style={{ fontSize: 7, color: '#fff', fontFamily: 'var(--font-mono)', pointerEvents: 'none' }}>
+                <span style={{ fontSize: 'calc(7px * var(--font-scale, 1))', color: '#fff', fontFamily: 'var(--font-mono)', pointerEvents: 'none' }}>
                   {NOTE_NAMES[note.pitch % 12]}
                 </span>
                 {/* Resize handle */}
@@ -282,7 +282,7 @@ export default function PianoRoll({ notes = [], onAddNote, onRemoveNote, onUpdat
         }}>
           <div style={{
             position: 'absolute', top: 2, left: 4,
-            fontFamily: 'var(--font-mono)', fontSize: 7,
+            fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))',
             color: 'var(--text-muted)', letterSpacing: '0.12em',
           }}>VEL</div>
           {notes.map(note => (
