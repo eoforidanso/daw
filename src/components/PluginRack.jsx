@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { pluginRegistry } from '../audio/PluginAPI.js';
+import { PluginPresets } from '../audio/PluginPresets.js';
 import Knob from './Knob';
 
 // ── Parameter knob for a plugin instance ─────────────────────────────
@@ -27,8 +28,52 @@ function ParamKnob({ def, value, onChange }) {
   );
 }
 
+// ── Save/load parameter presets for a plugin instance ─────────────────
+function PresetRow({ instance, onLoadPreset }) {
+  const [presets, setPresets]   = useState(() => PluginPresets.getAll(instance.pluginId));
+  const [saveName, setSaveName] = useState('');
+
+  const handleLoad = (id) => {
+    if (!id) return;
+    const preset = PluginPresets.get(instance.pluginId, id);
+    if (preset) onLoadPreset(instance.instanceId, preset.params);
+  };
+
+  const handleSave = () => {
+    if (!saveName.trim()) return;
+    PluginPresets.save(instance.pluginId, saveName, instance.params);
+    setPresets(PluginPresets.getAll(instance.pluginId));
+    setSaveName('');
+  };
+
+  return (
+    <div style={{ display: 'flex', gap: 4, padding: '0 12px 8px', alignItems: 'center' }} onClick={e => e.stopPropagation()}>
+      <select
+        onChange={e => handleLoad(e.target.value)}
+        value=""
+        style={{ flex: 1, minWidth: 0, fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', background: 'var(--bg-element)', color: 'var(--text-secondary)', border: '1px solid var(--border-faint)', borderRadius: 2, padding: '2px 3px' }}
+      >
+        <option value="">{presets.length ? 'LOAD PRESET…' : 'NO PRESETS'}</option>
+        {presets.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+      </select>
+      <input
+        value={saveName}
+        onChange={e => setSaveName(e.target.value)}
+        onKeyDown={e => { if (e.key === 'Enter') handleSave(); }}
+        placeholder="preset name"
+        style={{ width: 60, fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', background: 'var(--bg-element)', color: 'var(--text-secondary)', border: '1px solid var(--border-faint)', borderRadius: 2, padding: '2px 3px' }}
+      />
+      <button
+        onClick={handleSave}
+        disabled={!saveName.trim()}
+        style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: saveName.trim() ? 'var(--accent-cyan)' : 'var(--text-muted)', background: 'none', border: '1px solid var(--border-faint)', borderRadius: 2, padding: '2px 5px', cursor: saveName.trim() ? 'pointer' : 'default' }}
+      >SAVE</button>
+    </div>
+  );
+}
+
 // ── Single plugin instance card ───────────────────────────────────────
-function PluginCard({ instance, onParam, onRemove }) {
+function PluginCard({ instance, onParam, onRemove, onLoadPreset }) {
   const [collapsed, setCollapsed] = useState(false);
   const { def, params } = instance;
 
@@ -71,6 +116,7 @@ function PluginCard({ instance, onParam, onRemove }) {
           ))}
         </div>
       )}
+      {!collapsed && <PresetRow instance={instance} onLoadPreset={onLoadPreset} />}
     </div>
   );
 }
@@ -132,7 +178,7 @@ function PluginBrowser({ onAdd }) {
 }
 
 // ── Track plugin chain ────────────────────────────────────────────────
-function TrackPluginChain({ track, instances, onAdd, onParam, onRemove }) {
+function TrackPluginChain({ track, instances, onAdd, onParam, onRemove, onLoadPreset }) {
   return (
     <div style={{ minWidth: 200, maxWidth: 260, flexShrink: 0 }}>
       <div style={{
@@ -146,7 +192,7 @@ function TrackPluginChain({ track, instances, onAdd, onParam, onRemove }) {
       </div>
       <div style={{ padding: '8px 10px' }}>
         {instances.map(inst => (
-          <PluginCard key={inst.instanceId} instance={inst} onParam={onParam} onRemove={onRemove} />
+          <PluginCard key={inst.instanceId} instance={inst} onParam={onParam} onRemove={onRemove} onLoadPreset={onLoadPreset} />
         ))}
         <PluginBrowser onAdd={id => onAdd(track.id, id)} />
       </div>
@@ -155,7 +201,7 @@ function TrackPluginChain({ track, instances, onAdd, onParam, onRemove }) {
 }
 
 // ── Main PluginRack component ─────────────────────────────────────────
-export default function PluginRack({ tracks, pluginInstances, onAddPlugin, onSetPluginParam, onRemovePlugin }) {
+export default function PluginRack({ tracks, pluginInstances, onAddPlugin, onSetPluginParam, onRemovePlugin, onLoadPreset }) {
   return (
     <div style={{
       display: 'flex', height: '100%', gap: 0,
@@ -170,6 +216,7 @@ export default function PluginRack({ tracks, pluginInstances, onAddPlugin, onSet
             onAdd={onAddPlugin}
             onParam={onSetPluginParam}
             onRemove={id => onRemovePlugin(track.id, id)}
+            onLoadPreset={onLoadPreset}
           />
           {i < tracks.length - 1 && (
             <div style={{ width: 1, background: 'var(--border-faint)', flexShrink: 0 }} />

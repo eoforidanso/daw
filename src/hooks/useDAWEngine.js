@@ -4,7 +4,8 @@ import { createReverb, createDelay, createDistortion, createChorus,
          createPhaser, createFlanger, createBitcrusher, createTapeSaturation } from '../audio/effects.js';
 import { Recorder }                     from '../audio/Recorder.js';
 import { midiEngine }                   from '../audio/MIDIEngine.js';
-import { applyAutomation, mkPtId }      from '../audio/AutomationEngine.js';
+import { applyAutomation, applyClipAutomation, mkPtId } from '../audio/AutomationEngine.js';
+import { withLatencyComp }              from '../audio/timing.js';
 import { Freezer }                      from '../audio/Freezer.js';
 import { ProjectIO }                    from '../audio/ProjectIO.js';
 import { pluginRegistry }               from '../audio/PluginAPI.js';
@@ -144,6 +145,20 @@ function clipsReducer(state, action) {
       ({ ...c, notes: (c.notes || []).filter(n => n.id !== action.noteId) }));
     case 'UPDATE_NOTE':  return state.map(c =>
       ({ ...c, notes: (c.notes || []).map(n => n.id === action.noteId ? { ...n, ...action.updates } : n) }));
+    // ── Clip-level automation (points are clip-local: 0..clip.durationBeats) ──
+    case 'ADD_CLIP_AUTO_LANE': return state.map(c => c.id !== action.clipId ? c :
+      { ...c, automation: [...(c.automation ?? []), action.lane] });
+    case 'REMOVE_CLIP_AUTO_LANE': return state.map(c => c.id !== action.clipId ? c :
+      { ...c, automation: (c.automation ?? []).filter(l => l.id !== action.laneId) });
+    case 'ADD_CLIP_AUTO_POINT': return state.map(c => c.id !== action.clipId ? c :
+      { ...c, automation: (c.automation ?? []).map(l => l.id !== action.laneId ? l :
+        { ...l, points: [...l.points, action.point] }) });
+    case 'UPDATE_CLIP_AUTO_POINT': return state.map(c => c.id !== action.clipId ? c :
+      { ...c, automation: (c.automation ?? []).map(l => l.id !== action.laneId ? l :
+        { ...l, points: l.points.map(p => p.id !== action.pointId ? p : { ...p, ...action.updates }) }) });
+    case 'REMOVE_CLIP_AUTO_POINT': return state.map(c => c.id !== action.clipId ? c :
+      { ...c, automation: (c.automation ?? []).map(l => l.id !== action.laneId ? l :
+        { ...l, points: l.points.filter(p => p.id !== action.pointId) }) });
     default: return state;
   }
 }
@@ -334,6 +349,14 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
   chordModeRef.current      = chordMode;
   const recorderRef  = useRef(new Recorder());
   const recStartRef  = useRef(0);
+  // Real-time waveform preview while recording: a self-contained analysis
+  // tap on the recording stream (not connected to masterGain — no monitoring
+  // feedback), sampled on a rAF loop into a rolling peak buffer.
+  const recordAnalyserRef  = useRef(null);
+  const recordSourceRef    = useRef(null);
+  const recordWaveRafRef   = useRef(null);
+  const liveWaveformRef    = useRef([]);
+  const LIVE_WAVEFORM_LEN  = 300;
   const inputStreamRef   = useRef(null);
   const inputGainRef     = useRef(null);
   const inputSourceRef   = useRef(null);
@@ -384,13 +407,13 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
       const when = Math.max(ctx.currentTime, nextTimeRef.current - comp);
       const steps = stepsRef.current;
       const tr    = tracksRef.current;
-      const muted = (name) => tr.find(x => x.name === name)?.mute ?? false;
       // Morph: use automation override if present, else React state
       const { amount: morphAmtBase, targetSteps: mts, targetVels: mtv } = morphDataRef.current;
       const morphAmt = morphAutoAmtRef.current ?? morphAmtBase;
       const pairs = [['KICK',1],['SNARE',2],['HI-HAT',3],['CLAP',4]];
       pairs.forEach(([name, tid]) => {
-        if (muted(name)) return;
+        const trackObj = tr.find(x => x.name === name);
+        if (trackObj?.mute) return;
         // Per-track swing: use individual override if set, else global swing
         const sw = trackSwingsRef.current[name] !== undefined
           ? trackSwingsRef.current[name]
@@ -399,7 +422,7 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
         // Groove template adds an additional per-step timing offset
         const groovePct = (GROOVES[grooveRef.current] ?? GROOVES.straight)[idx] ?? 0;
         const grooveOff = (groovePct / 100) * secsPerStep;
-        const swungWhen = Math.max(ctx.currentTime, when + swingOff + grooveOff);
+        const swungWhen = withLatencyComp(when + swingOff + grooveOff, trackObj?.latencyComp, ctx.currentTime);
         const onA = steps[name]?.[idx] ?? false;
         const onB = morphAmt > 0 && mts ? (mts[name]?.[idx] ?? false) : false;
         let effectiveOn   = onA;
@@ -427,6 +450,11 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
       const spb          = 60 / bpmRef.current;
       const lookBeats    = 0.13 / spb;
       const loopCount    = Math.floor(beatNow / LOOP_BEATS);
+      // Clip automation takes precedence over track automation while its
+      // clip is playing. clip.startBeat is always within one loop iteration
+      // (like clip scheduling below), so compare against beatNow modulo the
+      // loop length rather than the ever-growing absolute transport beat.
+      applyClipAutomation(clipsRef.current, beatNow % LOOP_BEATS, engine);
       clipsRef.current.forEach(clip => {
         if (clip.type !== 'midi' || !clip.notes?.length) return;
         const tr = tracksRef.current.find(t => t.id === clip.trackId);
@@ -439,7 +467,7 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
               const key = `${clip.id}:${note.id}:${lc}`;
               if (!schedNotesRef.current.has(key)) {
                 schedNotesRef.current.add(key);
-                const startT  = Math.max(ctx.currentTime, engine.beatToTime(absBeat));
+                const startT  = withLatencyComp(engine.beatToTime(absBeat), tr.latencyComp, ctx.currentTime);
                 const durSec  = Math.max(0.05, (note.durationBeats ?? 0.5) * spb);
                 const cm = chordModeRef.current;
                 const intervals = cm.enabled ? (CHORD_INTERVALS[cm.type] ?? null) : null;
@@ -463,7 +491,7 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
             const key = `audio:${clip.id}:${lc}`;
             if (!schedNotesRef.current.has(key)) {
               schedNotesRef.current.add(key);
-              const when2 = Math.max(ctx.currentTime, engine.beatToTime(absBeat));
+              const when2 = withLatencyComp(engine.beatToTime(absBeat), tr2.latencyComp, ctx.currentTime);
               const src = ctx.createBufferSource();
               src.buffer = buf;
               const bus2 = engine.getBus(clip.trackId);
@@ -489,7 +517,8 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
               schedNotesRef.current.add(key);
               const seq    = arpSeqRef.current;
               const pitch  = seq[((s % seq.length) + seq.length) % seq.length];
-              const when3  = Math.max(ctx.currentTime, engine.beatToTime(absBeat));
+              const arpTrack = tracksRef.current.find(t => t.id === arpTrackIdRef.current);
+              const when3  = withLatencyComp(engine.beatToTime(absBeat), arpTrack?.latencyComp, ctx.currentTime);
               const durSec = Math.max(0.05, stepBeats * arpGateRef.current * spb);
               scheduleClipNote(ctx, pitch, when3, durSec, arpTrackIdRef.current, synthParamsRef.current);
             }
@@ -504,6 +533,41 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
     }
     timerRef.current = setTimeout(scheduler, 25);
   }, [latencyCompensation]);
+
+  const startLiveWaveformTap = useCallback(() => {
+    const stream = recorderRef.current.stream;
+    if (!stream) return;
+    const ctx = engine.ctx;
+    const source   = ctx.createMediaStreamSource(stream);
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 512;
+    source.connect(analyser); // analysis only — never connected onward, no monitoring feedback
+    recordSourceRef.current   = source;
+    recordAnalyserRef.current = analyser;
+    liveWaveformRef.current   = [];
+    const buf = new Float32Array(analyser.fftSize);
+    const tick = () => {
+      analyser.getFloatTimeDomainData(buf);
+      let peak = 0;
+      for (let i = 0; i < buf.length; i++) peak = Math.max(peak, Math.abs(buf[i]));
+      const arr = liveWaveformRef.current;
+      arr.push(peak);
+      if (arr.length > LIVE_WAVEFORM_LEN) arr.shift();
+      recordWaveRafRef.current = requestAnimationFrame(tick);
+    };
+    recordWaveRafRef.current = requestAnimationFrame(tick);
+  }, []);
+
+  const stopLiveWaveformTap = useCallback(() => {
+    cancelAnimationFrame(recordWaveRafRef.current);
+    try { recordSourceRef.current?.disconnect(); } catch {}
+    try { recordAnalyserRef.current?.disconnect(); } catch {}
+    recordSourceRef.current   = null;
+    recordAnalyserRef.current = null;
+    liveWaveformRef.current   = [];
+  }, []);
+
+  const getLiveWaveform = useCallback(() => liveWaveformRef.current, []);
 
   const setIsPlaying = useCallback(async (playing) => {
     setIsPlayingState(playing);
@@ -520,12 +584,14 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
           setIsRecordingState(true);
           recStartRef.current = 0;
           await recorderRef.current.start(devIdRef.current);
+          startLiveWaveformTap();
         } catch (e) { console.warn('Record start failed:', e.message); setIsRecordingState(false); }
       }
     } else {
       clearTimeout(timerRef.current);
       setCurrentBeat(-1);
       if (recorderRef.current.isRecording) {
+        stopLiveWaveformTap();
         try {
           const audioBuffer   = await recorderRef.current.stop(engine.ctx);
           const waveformData  = Recorder.peaks(audioBuffer);
@@ -545,7 +611,7 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
         setIsRecordingState(false);
       }
     }
-  }, [scheduler]);
+  }, [scheduler, startLiveWaveformTap, stopLiveWaveformTap]);
 
   // ── Piano / MIDI note playback ───────────────────────────────────
   const playNote = useCallback((freq, duration = 0.4, trackId = 6) => {
@@ -687,6 +753,29 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
     dispatchAuto({ type: 'REMOVE_POINT', laneId, pointId });
   }, []);
 
+  // ── Clip-level automation (points are clip-local: 0..clip.durationBeats) ──
+  const addClipAutoLane = useCallback((clipId, param) => {
+    const lane = { id: luid(), param, points: [] };
+    dispatchClipsTracked({ type: 'ADD_CLIP_AUTO_LANE', clipId, lane });
+    return lane.id;
+  }, []);
+
+  const removeClipAutoLane = useCallback((clipId, laneId) => {
+    dispatchClipsTracked({ type: 'REMOVE_CLIP_AUTO_LANE', clipId, laneId });
+  }, []);
+
+  const addClipAutoPoint = useCallback((clipId, laneId, point) => {
+    dispatchClipsTracked({ type: 'ADD_CLIP_AUTO_POINT', clipId, laneId, point });
+  }, []);
+
+  const updateClipAutoPoint = useCallback((clipId, laneId, pointId, updates) => {
+    dispatchClipsTracked({ type: 'UPDATE_CLIP_AUTO_POINT', clipId, laneId, pointId, updates });
+  }, []);
+
+  const removeClipAutoPoint = useCallback((clipId, laneId, pointId) => {
+    dispatchClipsTracked({ type: 'REMOVE_CLIP_AUTO_POINT', clipId, laneId, pointId });
+  }, []);
+
   // ── Plugin instances ──────────────────────────────────────────────
   const addPlugin = useCallback((trackId, pluginId) => {
     engine.resume();
@@ -718,6 +807,23 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
           if (inst.instanceId !== instanceId) return inst;
           try { inst.node.setParam(key, value); } catch (e) { console.warn('Plugin setParam failed:', e.message); }
           return { ...inst, params: { ...inst.params, [key]: value } };
+        });
+      }
+      return next;
+    });
+  }, []);
+
+  // Applies every param in a saved preset to a live plugin instance in one batch.
+  const loadPluginPreset = useCallback((instanceId, params) => {
+    setPluginInstances(prev => {
+      const next = { ...prev };
+      for (const trackId of Object.keys(next)) {
+        next[trackId] = next[trackId].map(inst => {
+          if (inst.instanceId !== instanceId) return inst;
+          for (const [key, value] of Object.entries(params)) {
+            try { inst.node.setParam(key, value); } catch (e) { console.warn('Plugin setParam failed:', e.message); }
+          }
+          return { ...inst, params: { ...inst.params, ...params } };
         });
       }
       return next;
@@ -927,7 +1033,10 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
 
   // Tracked versions of destructive actions that push to undo stack first
   const dispatchClipsTracked = useCallback((action) => {
-    if (['ADD', 'ADD_CLIP', 'REMOVE_CLIP', 'UPDATE_CLIP', 'ADD_NOTE', 'REMOVE_NOTE'].includes(action.type)) {
+    if ([
+      'ADD', 'ADD_CLIP', 'REMOVE_CLIP', 'UPDATE_CLIP', 'ADD_NOTE', 'REMOVE_NOTE',
+      'ADD_CLIP_AUTO_LANE', 'REMOVE_CLIP_AUTO_LANE', 'ADD_CLIP_AUTO_POINT', 'UPDATE_CLIP_AUTO_POINT', 'REMOVE_CLIP_AUTO_POINT',
+    ].includes(action.type)) {
       pushUndo();
     }
     dispatchClips(action);
@@ -1001,6 +1110,7 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
   useEffect(() => () => {
     clearTimeout(timerRef.current);
     stopInput();
+    stopLiveWaveformTap();
     midiEngine.destroy();
     // Destroy all plugin instances
     Object.values(pluginInstances).flat().forEach(inst => { try { inst.node.destroy(); } catch {} });
@@ -1020,7 +1130,7 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
     modSlots, setModSlots: setModSlotsState,
     // Transport
     isPlaying, setIsPlaying, isRecording, currentBeat,
-    armedTracks, armTrack,
+    armedTracks, armTrack, getLiveWaveform,
     // Sequencer
     sequencerSteps, setSequencerSteps: setSequencerStepsTracked,
     stepProbs, setStepProbs,
@@ -1036,6 +1146,13 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
     getLUFS: () => engine.getLUFS?.() ?? -70,
     getMasterCompReduction: () => engine.getMasterCompReduction?.() ?? 0,
     setMasterComp: (p) => engine.setMasterComp?.(p),
+    setMasterLimiter: (p) => engine.setMasterLimiter?.(p),
+    getMasterLimiterReduction: () => engine.getMasterLimiterReduction?.() ?? 0,
+    setStereoWidth: (v) => engine.setStereoWidth?.(v),
+    setStereoBypass: (b) => engine.setStereoBypass?.(b),
+    setBandComp: (band, p) => engine.setBandComp?.(band, p),
+    setBandBypass: (b) => engine.setBandBypass?.(b),
+    getBandReduction: (band) => engine.getBandReduction?.(band) ?? 0,
     // Arp
     arpEnabled, setArpEnabled,
     arpChord,   setArpChord,
@@ -1061,8 +1178,11 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
     // Automation
     autoLanes, addAutoLane, removeAutoLane,
     addAutoPoint, updateAutoPoint, removeAutoPoint,
+    // Clip-level automation
+    addClipAutoLane, removeClipAutoLane,
+    addClipAutoPoint, updateClipAutoPoint, removeClipAutoPoint,
     // Plugins
-    pluginInstances, addPlugin, removePlugin, setPluginParam,
+    pluginInstances, addPlugin, removePlugin, setPluginParam, loadPluginPreset,
     // Freeze
     frozenTracks, freezeTrack, unfreezeTrack,
     // Warp markers

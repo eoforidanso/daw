@@ -1,9 +1,11 @@
 import { TrackBus } from './TrackBus.js';
+import { MasteringChain } from './MasteringChain.js';
 
 class AudioEngine {
   constructor() {
     this._ctx = null;
     this.masterGain = null;
+    this.masteringChain = null;
     this.masterLimiter = null;
     this.masterAnalyser = null;
     this.trackBuses = new Map();
@@ -22,6 +24,9 @@ class AudioEngine {
 
     this.masterGain = this._ctx.createGain();
     this.masterGain.gain.value = 0.85;
+
+    // Mastering tools (stereo width + multiband compressor) — bypassable insert
+    this.masteringChain = new MasteringChain(this._ctx);
 
     // User-controllable master compressor
     this.masterCompressor = this._ctx.createDynamicsCompressor();
@@ -43,8 +48,9 @@ class AudioEngine {
     this.masterAnalyser.fftSize = 2048;
     this.masterAnalyser.smoothingTimeConstant = 0.8;
 
-    // chain: masterGain → masterCompressor → masterLimiter → masterAnalyser → destination
-    this.masterGain.connect(this.masterCompressor);
+    // chain: masterGain → masteringChain (stereo width + multiband) → masterCompressor → masterLimiter → masterAnalyser → destination
+    this.masterGain.connect(this.masteringChain.input);
+    this.masteringChain.output.connect(this.masterCompressor);
     this.masterCompressor.connect(this.masterLimiter);
     this.masterLimiter.connect(this.masterAnalyser);
     this.masterAnalyser.connect(this._ctx.destination);
@@ -86,6 +92,24 @@ class AudioEngine {
   getMasterCompReduction() {
     return this.masterCompressor?.reduction ?? 0;
   }
+
+  setMasterLimiter({ threshold, release } = {}) {
+    const c = this.masterLimiter;
+    if (!c) return;
+    if (threshold !== undefined) c.threshold.value = threshold;
+    if (release   !== undefined) c.release.value   = release;
+  }
+
+  getMasterLimiterReduction() {
+    return this.masterLimiter?.reduction ?? 0;
+  }
+
+  // ── Mastering suite (stereo width + multiband) ────────────────────
+  setStereoWidth(v)          { this.masteringChain?.setStereoWidth(v); }
+  setStereoBypass(bypassed)  { this.masteringChain?.setStereoBypass(bypassed); }
+  setBandComp(band, opts)    { this.masteringChain?.setBandComp(band, opts); }
+  setBandBypass(bypassed)    { this.masteringChain?.setBandBypass(bypassed); }
+  getBandReduction(band)     { return this.masteringChain?.getBandReduction(band) ?? 0; }
 
   // Integrated LUFS approximation (momentary RMS → LUFS-M ≈ -0.691 + 10*log10(RMS²))
   getLUFS() {
@@ -160,6 +184,7 @@ class AudioEngine {
   destroy() {
     this.trackBuses.forEach(b => b.disconnect());
     this.trackBuses.clear();
+    this.masteringChain?.disconnect();
     this._ctx?.close();
     this._ctx = null;
   }

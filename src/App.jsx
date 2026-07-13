@@ -4,6 +4,7 @@ import TrackView          from './components/TrackView'
 import PianoRoll          from './components/PianoRoll'
 import StepSequencer      from './components/StepSequencer'
 import Mixer              from './components/Mixer'
+import MasteringSuite     from './components/MasteringSuite'
 import SynthPanel         from './components/SynthPanel'
 import InputPanel         from './components/InputPanel'
 import PluginRack         from './components/PluginRack'
@@ -327,6 +328,7 @@ export default function App() {
               currentBeat={daw.currentBeat}
               isPlaying={daw.isPlaying}
               isRecording={daw.isRecording}
+              getLiveWaveform={daw.getLiveWaveform}
               bpm={bpm}
               autoLanes={daw.autoLanes}
               onAddAutoLane={daw.addAutoLane}
@@ -334,6 +336,11 @@ export default function App() {
               onAddAutoPoint={daw.addAutoPoint}
               onUpdateAutoPoint={daw.updateAutoPoint}
               onRemoveAutoPoint={daw.removeAutoPoint}
+              onAddClipAutoLane={daw.addClipAutoLane}
+              onRemoveClipAutoLane={daw.removeClipAutoLane}
+              onAddClipAutoPoint={daw.addClipAutoPoint}
+              onUpdateClipAutoPoint={daw.updateClipAutoPoint}
+              onRemoveClipAutoPoint={daw.removeClipAutoPoint}
               frozenTracks={daw.frozenTracks}
               onFreezeTrack={daw.freezeTrack}
               selectedClipId={selectedClipId}
@@ -392,7 +399,7 @@ export default function App() {
 
       <div className="daw-bottom">
         <div className="bottom-tabs">
-          {[['mixer','MIXER'],['synth','INSTRUMENT'],['effects','EFFECTS'],['plugins','PLUGINS'],['samples','SAMPLES'],['chords','CHORDS'],['arp','ARP'],['seed','SONG SEED'],['highlife','HIGHLIFE'],['amapiano','AMAPIANO'],['melody','AI MELODY'],['melodic','MELODIC SEQ'],['lfo','LFO'],['modmatrix','MOD MATRIX'],['quant','QUANTIZE'],['warp','WARP'],['aimix','AI MIX'],['input','INPUT'],['aichat','AI ASSISTANT']].map(([id, label]) => (
+          {[['mixer','MIXER'],['master','MASTER'],['synth','INSTRUMENT'],['effects','EFFECTS'],['plugins','PLUGINS'],['samples','SAMPLES'],['chords','CHORDS'],['arp','ARP'],['seed','SONG SEED'],['highlife','HIGHLIFE'],['amapiano','AMAPIANO'],['melody','AI MELODY'],['melodic','MELODIC SEQ'],['lfo','LFO'],['modmatrix','MOD MATRIX'],['quant','QUANTIZE'],['warp','WARP'],['aimix','AI MIX'],['input','INPUT'],['aichat','AI ASSISTANT']].map(([id, label]) => (
             <button key={id} className={`bottom-tab ${bottomTab === id ? 'active' : ''}`}
               onClick={() => handleBottomTab(id)}>{label}</button>
           ))}
@@ -422,6 +429,18 @@ export default function App() {
               setMasterComp={daw.setMasterComp}
               getMasterCompReduction={daw.getMasterCompReduction}
               getLUFS={daw.getLUFS}
+            />
+          )}
+          {bottomTab === 'master' && (
+            <MasteringSuite
+              isPlaying={daw.isPlaying}
+              setStereoWidth={daw.setStereoWidth}
+              setStereoBypass={daw.setStereoBypass}
+              setBandComp={daw.setBandComp}
+              setBandBypass={daw.setBandBypass}
+              getBandReduction={daw.getBandReduction}
+              setMasterLimiter={daw.setMasterLimiter}
+              getMasterLimiterReduction={daw.getMasterLimiterReduction}
             />
           )}
           {bottomTab === 'synth' && (
@@ -455,6 +474,7 @@ export default function App() {
               onAddPlugin={daw.addPlugin}
               onSetPluginParam={daw.setPluginParam}
               onRemovePlugin={daw.removePlugin}
+              onLoadPreset={daw.loadPluginPreset}
             />
           )}
           {bottomTab === 'chords' && (

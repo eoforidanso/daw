@@ -50,6 +50,37 @@ export function interpolate(points, beat) {
   return null;
 }
 
+// Applies one interpolated automation value to a track bus. Shared by both
+// track-level (applyAutomation) and clip-level (applyClipAutomation) engines
+// so the fx-param scaling logic only lives in one place.
+function applyValueToBus(bus, param, val) {
+  if (param.startsWith('fx:')) {
+    const parts  = param.split(':');
+    const slot   = parseInt(parts[1], 10);
+    const key    = parts[2];
+    const effect = bus.getInsert(slot);
+    if (effect) {
+      // Scale 0–100 range to each parameter's native range
+      let scaled = val / 100;
+      if (key === 'time')     scaled = val / 100 * 2;        // 0–2 s
+      if (key === 'feedback') scaled = val / 100 * 0.95;     // 0–0.95
+      if (key === 'rate')     scaled = val / 100 * 10;       // 0–10 Hz
+      if (key === 'depth')    scaled = val / 100;            // 0–1
+      if (key === 'bits')     scaled = 1 + val / 100 * 15;  // 1–16 bits
+      if (key === 'warmth')   scaled = val / 100;            // 0–1
+      effect.update(key, scaled);
+    }
+    return;
+  }
+  switch (param) {
+    case 'volume':  bus.setVolume(val); break;
+    case 'pan':     bus.setPan(val);    break;
+    case 'eqLow':   bus.setEQ('low',  val); break;
+    case 'eqMid':   bus.setEQ('mid',  val); break;
+    case 'eqHigh':  bus.setEQ('high', val); break;
+  }
+}
+
 // Call from scheduler on every tick to push automation to bus parameters.
 // Returns an `extras` object for global params (e.g. { morph: 45 }).
 export function applyAutomation(lanes, beat, engine) {
@@ -70,32 +101,29 @@ export function applyAutomation(lanes, beat, engine) {
     for (const lane of trackLanes) {
       const val = interpolate(lane.points, beat);
       if (val === null) continue;
-      if (lane.param.startsWith('fx:')) {
-        const parts  = lane.param.split(':');
-        const slot   = parseInt(parts[1], 10);
-        const key    = parts[2];
-        const effect = bus.getInsert(slot);
-        if (effect) {
-          // Scale 0–100 range to each parameter's native range
-          let scaled = val / 100;
-          if (key === 'time')     scaled = val / 100 * 2;        // 0–2 s
-          if (key === 'feedback') scaled = val / 100 * 0.95;     // 0–0.95
-          if (key === 'rate')     scaled = val / 100 * 10;       // 0–10 Hz
-          if (key === 'depth')    scaled = val / 100;            // 0–1
-          if (key === 'bits')     scaled = 1 + val / 100 * 15;  // 1–16 bits
-          if (key === 'warmth')   scaled = val / 100;            // 0–1
-          effect.update(key, scaled);
-        }
-        continue;
-      }
-      switch (lane.param) {
-        case 'volume':  bus.setVolume(val); break;
-        case 'pan':     bus.setPan(val);    break;
-        case 'eqLow':   bus.setEQ('low',  val); break;
-        case 'eqMid':   bus.setEQ('mid',  val); break;
-        case 'eqHigh':  bus.setEQ('high', val); break;
-      }
+      applyValueToBus(bus, lane.param, val);
     }
   }
   return extras;
+}
+
+// Call from scheduler on every tick, after applyAutomation, so clip automation
+// takes precedence over track automation while its clip is actively playing.
+// `beat` is the absolute transport beat; each clip's lanes use clip-local
+// beats (0..clip.durationBeats), matching the clip's own timeline position.
+export function applyClipAutomation(clips, beat, engine) {
+  for (const clip of clips) {
+    if (!clip.automation?.length) continue;
+    const start = clip.startBeat ?? 0;
+    const dur   = clip.durationBeats ?? 0;
+    if (beat < start || beat >= start + dur) continue;
+    const bus = engine.getBus(clip.trackId);
+    if (!bus) continue;
+    const localBeat = beat - start;
+    for (const lane of clip.automation) {
+      const val = interpolate(lane.points, localBeat);
+      if (val === null) continue;
+      applyValueToBus(bus, lane.param, val);
+    }
+  }
 }

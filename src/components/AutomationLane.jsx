@@ -3,17 +3,19 @@ import { mkPtId, AUTO_PARAMS } from '../audio/AutomationEngine.js';
 
 const LANE_H       = 52;
 const PX_PER_BEAT  = 30;
-const TOTAL_BEATS  = 32;
-const LANE_W       = TOTAL_BEATS * PX_PER_BEAT;
 const PT_R         = 5;
 
-function beatToX(beat) { return (beat / TOTAL_BEATS) * LANE_W; }
-function xToBeat(x)    { return Math.max(0, Math.min(TOTAL_BEATS, (x / LANE_W) * TOTAL_BEATS)); }
-
-export default function AutomationLane({ lane, onAdd, onUpdate, onRemove }) {
+// totalBeats defaults to 32 for track-level lanes (the full arrange timeline).
+// Clip-level lanes pass the clip's own durationBeats so the editor scales to
+// just that clip's local time range instead.
+export default function AutomationLane({ lane, onAdd, onUpdate, onRemove, totalBeats = 32 }) {
   const svgRef = useRef(null);
   const def    = AUTO_PARAMS[lane.param] ?? { min: 0, max: 100, color: 'var(--accent-cyan)', label: lane.param };
   const { min, max, color } = def;
+
+  const laneW    = totalBeats * PX_PER_BEAT;
+  const beatToX  = (beat) => (beat / totalBeats) * laneW;
+  const xToBeat  = (x)    => Math.max(0, Math.min(totalBeats, (x / laneW) * totalBeats));
 
   const valToY  = (v) => LANE_H - ((v - min) / (max - min)) * LANE_H;
   const yToVal  = (y) => Math.max(min, Math.min(max, min + (1 - y / LANE_H) * (max - min)));
@@ -42,7 +44,7 @@ export default function AutomationLane({ lane, onAdd, onUpdate, onRemove }) {
     };
     document.addEventListener('mousemove', onMove);
     document.addEventListener('mouseup', onUp);
-  }, [lane.id, onUpdate]);
+  }, [lane.id, onUpdate, xToBeat, yToVal]);
 
   // Build SVG polyline path
   let pathD = '';
@@ -53,27 +55,28 @@ export default function AutomationLane({ lane, onAdd, onUpdate, onRemove }) {
       pathD += ` L${beatToX(pt.beat).toFixed(1)},${valToY(pt.value).toFixed(1)}`;
     }
     const last = sorted[sorted.length - 1];
-    pathD += ` L${LANE_W},${valToY(last.value).toFixed(1)}`;
+    pathD += ` L${laneW},${valToY(last.value).toFixed(1)}`;
   }
-  const fillD = pathD ? `${pathD} L${LANE_W},${LANE_H} L0,${LANE_H} Z` : '';
+  const fillD = pathD ? `${pathD} L${laneW},${LANE_H} L0,${LANE_H} Z` : '';
   const zeroY = valToY(0);
+  const dividerCount = Math.max(1, Math.round(totalBeats / 4));
 
   return (
     <div style={{ height: LANE_H, position: 'relative', background: 'rgba(0,0,0,0.28)', borderBottom: '1px solid var(--border-faint)' }}>
       <svg
         ref={svgRef}
-        width={LANE_W}
+        width={laneW}
         height={LANE_H}
         style={{ display: 'block', cursor: 'crosshair' }}
         onClick={svgClick}
         onContextMenu={e => e.preventDefault()}
       >
         {/* zero line */}
-        <line x1={0} y1={zeroY} x2={LANE_W} y2={zeroY}
+        <line x1={0} y1={zeroY} x2={laneW} y2={zeroY}
           stroke="var(--border-subtle)" strokeWidth={1} />
 
         {/* beat dividers */}
-        {Array.from({ length: TOTAL_BEATS / 4 }, (_, i) => (
+        {Array.from({ length: dividerCount }, (_, i) => (
           <line key={i}
             x1={beatToX(i * 4)} y1={0} x2={beatToX(i * 4)} y2={LANE_H}
             stroke="var(--border-faint)" strokeWidth={1} />

@@ -167,6 +167,23 @@ function ChannelStrip({ track, onUpdate, getLevel, isPlaying, onEQChange, isMast
         </div>
       )}
 
+      {/* Per-track latency compensation (ms) */}
+      {!isMaster && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 3, marginTop: 2 }} title="Per-track latency compensation — shifts this track's playback timing to correct for instrument onset delay">
+          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(5px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.1em' }}>LAT</span>
+          <input
+            type="number" min={-50} max={50} step={1}
+            value={track.latencyComp ?? 0}
+            onChange={e => {
+              const v = Math.max(-50, Math.min(50, +e.target.value || 0));
+              onUpdate(track.id, { latencyComp: v });
+            }}
+            style={{ flex: 1, width: 0, fontSize: 'calc(6px * var(--font-scale, 1))', fontFamily: 'var(--font-mono)', background: 'var(--bg-element)', color: 'var(--text-secondary)', border: '1px solid var(--border-faint)', borderRadius: 2, padding: '1px 2px' }}
+          />
+          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(5px * var(--font-scale, 1))', color: 'var(--text-muted)' }}>ms</span>
+        </div>
+      )}
+
       {/* Pan */}
       <Knob
         value={track.pan + 50} min={0} max={100}

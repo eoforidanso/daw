@@ -33,6 +33,43 @@ function ClipAudioWaveform({ waveformData, width }) {
   return <canvas ref={canRef} width={width} height={36} style={{ position: 'absolute', top: 14, left: 0, width, height: 36 }} />;
 }
 
+// Live-updating waveform for the armed track currently being recorded into —
+// polls the rolling peak buffer from useDAWEngine's analyser tap every frame.
+function LiveWaveformCanvas({ getLiveWaveform, width, height = TRACK_H }) {
+  const canRef = useRef(null);
+  const rafRef = useRef(null);
+  useEffect(() => {
+    const canvas = canRef.current;
+    if (!canvas || !getLiveWaveform) return;
+    const dpr = window.devicePixelRatio || 1;
+    const W = width, H = height;
+    canvas.width  = W * dpr;
+    canvas.height = H * dpr;
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const draw = () => {
+      const peaks = getLiveWaveform() ?? [];
+      ctx.clearRect(0, 0, W, H);
+      if (peaks.length > 1) {
+        const mid = H / 2;
+        ctx.strokeStyle = 'rgba(255,68,102,0.85)';
+        ctx.lineWidth   = 1;
+        ctx.beginPath();
+        for (let i = 0; i < peaks.length; i++) {
+          const x   = (i / (peaks.length - 1)) * W;
+          const amp = peaks[i] * H * 0.48;
+          ctx.moveTo(x, mid - amp); ctx.lineTo(x, mid + amp);
+        }
+        ctx.stroke();
+      }
+      rafRef.current = requestAnimationFrame(draw);
+    };
+    rafRef.current = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(rafRef.current);
+  }, [getLiveWaveform, width, height]);
+  return <canvas ref={canRef} style={{ position: 'absolute', inset: 0, width, height, pointerEvents: 'none' }} />;
+}
+
 function MidiMiniRoll({ notes, width, color }) {
   if (!notes?.length) return null;
   const maxB   = Math.max(...notes.map(n => n.startBeat + n.durationBeats)) || 1;
@@ -118,12 +155,79 @@ function AutoHeader({ trackId, trackColor, autoLanes, onAddLane, onRemoveLane })
   );
 }
 
+// ── Per-clip automation panel: add/remove lanes scoped to one clip ────
+function ClipAutoHeader({ color, lanes, onAddLane, onRemoveLane }) {
+  const [open, setOpen] = useState(false);
+  const params = Object.keys(AUTO_PARAMS);
+
+  return (
+    <div style={{ position: 'relative', background: 'var(--bg-panel)', borderBottom: '1px solid var(--border-faint)' }}>
+      <button
+        onClick={() => setOpen(o => !o)}
+        style={{
+          width: '100%', padding: '3px 8px', background: 'none',
+          border: 'none', display: 'flex', alignItems: 'center', gap: 6,
+          cursor: 'pointer', color: 'var(--text-muted)',
+        }}
+      >
+        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', letterSpacing: '0.12em', color }}>
+          CLIP AUTO
+        </span>
+        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: 'var(--text-muted)' }}>+</span>
+      </button>
+      {open && (
+        <div style={{
+          position: 'absolute', left: 0, top: '100%', zIndex: 50, minWidth: 140,
+          background: 'var(--bg-panel)', border: '1px solid var(--border-strong)', borderRadius: 3,
+          boxShadow: '0 4px 12px rgba(0,0,0,0.5)',
+        }}>
+          {params.map(param => {
+            const def    = AUTO_PARAMS[param];
+            const exists = lanes.some(l => l.param === param);
+            return (
+              <div
+                key={param}
+                onClick={() => { if (!exists) onAddLane(param); setOpen(false); }}
+                style={{
+                  padding: '5px 10px', display: 'flex', alignItems: 'center', gap: 6,
+                  cursor: exists ? 'default' : 'pointer', opacity: exists ? 0.4 : 1,
+                  borderBottom: '1px solid var(--border-faint)',
+                  fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', letterSpacing: '0.1em',
+                  color: def.color,
+                }}
+                onMouseEnter={e => { if (!exists) e.currentTarget.style.background = 'var(--bg-hover)'; }}
+                onMouseLeave={e => { e.currentTarget.style.background = ''; }}
+              >
+                {def.label} {exists && '✓'}
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {lanes.map(lane => (
+        <div key={lane.id} style={{ display: 'flex', alignItems: 'center', padding: '2px 8px', gap: 4 }}>
+          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: AUTO_PARAMS[lane.param]?.color ?? '#fff', flex: 1 }}>
+            {AUTO_PARAMS[lane.param]?.label ?? lane.param}
+          </span>
+          <button
+            onClick={() => onRemoveLane(lane.id)}
+            style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: 'calc(10px * var(--font-scale, 1))' }}
+          >×</button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default function TrackView({
   tracks, clips, onTrackUpdate, armedTracks, onArmTrack,
-  currentBeat, isPlaying, isRecording, bpm,
+  currentBeat, isPlaying, isRecording, getLiveWaveform, bpm,
   // automation
   autoLanes, onAddAutoLane, onRemoveAutoLane,
   onAddAutoPoint, onUpdateAutoPoint, onRemoveAutoPoint,
+  // clip-level automation
+  onAddClipAutoLane, onRemoveClipAutoLane,
+  onAddClipAutoPoint, onUpdateClipAutoPoint, onRemoveClipAutoPoint,
   // freeze
   frozenTracks, onFreezeTrack,
   // clip selection + warp
@@ -136,6 +240,8 @@ export default function TrackView({
 
   // Track which tracks show automation
   const [autoOpen, setAutoOpen] = useState({});
+  // Track which clips show their own clip-level automation editor
+  const [clipAutoOpen, setClipAutoOpen] = useState({});
 
   useEffect(() => {
     if (!isPlaying) {
@@ -262,6 +368,16 @@ export default function TrackView({
                           {clipWarp.length > 0 && (
                             <span style={{ marginLeft: 4, fontSize: 'calc(7px * var(--font-scale, 1))', color: 'var(--accent-orange)' }}>◈{clipWarp.length}</span>
                           )}
+                          {onAddClipAutoLane && (
+                            <span
+                              onClick={e => { e.stopPropagation(); setClipAutoOpen(prev => ({ ...prev, [clip.id]: !prev[clip.id] })); }}
+                              title="Clip automation"
+                              style={{
+                                marginLeft: 4, fontSize: 'calc(7px * var(--font-scale, 1))', cursor: 'pointer',
+                                color: (clip.automation?.length || clipAutoOpen[clip.id]) ? 'var(--accent-cyan)' : 'rgba(255,255,255,0.5)',
+                              }}
+                            >AUTO{clip.automation?.length > 0 ? `·${clip.automation.length}` : ''}</span>
+                          )}
                         </div>
                         {clip.type === 'audio' && clip.waveformData && (
                           <ClipAudioWaveform waveformData={clip.waveformData} width={width} />
@@ -285,14 +401,19 @@ export default function TrackView({
                   })}
                   {/* Playhead */}
                   {isPlaying && <div ref={phRef} className="playhead" />}
-                  {/* Recording flash */}
+                  {/* Recording flash + live waveform preview */}
                   {isRecording && armedTracks?.has(t.id) && (
-                    <div style={{
-                      position: 'absolute', inset: 0,
-                      background: 'rgba(255,68,102,0.08)',
-                      borderBottom: '1px solid rgba(255,68,102,0.4)',
-                      pointerEvents: 'none', animation: 'blink 1s step-start infinite',
-                    }} />
+                    <>
+                      <div style={{
+                        position: 'absolute', inset: 0,
+                        background: 'rgba(255,68,102,0.08)',
+                        borderBottom: '1px solid rgba(255,68,102,0.4)',
+                        pointerEvents: 'none', animation: 'blink 1s step-start infinite',
+                      }} />
+                      {getLiveWaveform && (
+                        <LiveWaveformCanvas getLiveWaveform={getLiveWaveform} width={laneWidth} height={TRACK_H} />
+                      )}
+                    </>
                   )}
                 </div>
 
@@ -308,6 +429,28 @@ export default function TrackView({
                     onUpdate={onUpdateAutoPoint}
                     onRemove={onRemoveAutoPoint}
                   />
+                ))}
+
+                {/* Clip-level automation editors — one per open clip on this track */}
+                {onAddClipAutoLane && trackClips.filter(clip => clipAutoOpen[clip.id]).map(clip => (
+                  <div key={clip.id} style={{ marginLeft: clip.startBeat * PX_PER_BEAT, width: Math.max(4, clip.durationBeats * PX_PER_BEAT - 2) }}>
+                    <ClipAutoHeader
+                      color={clip.color}
+                      lanes={clip.automation ?? []}
+                      onAddLane={param => onAddClipAutoLane(clip.id, param)}
+                      onRemoveLane={laneId => onRemoveClipAutoLane(clip.id, laneId)}
+                    />
+                    {(clip.automation ?? []).map(lane => (
+                      <AutomationLane
+                        key={lane.id}
+                        lane={lane}
+                        totalBeats={clip.durationBeats}
+                        onAdd={(laneId, point) => onAddClipAutoPoint(clip.id, laneId, point)}
+                        onUpdate={(laneId, pointId, updates) => onUpdateClipAutoPoint(clip.id, laneId, pointId, updates)}
+                        onRemove={(laneId, pointId) => onRemoveClipAutoPoint(clip.id, laneId, pointId)}
+                      />
+                    ))}
+                  </div>
                 ))}
               </div>
             );
