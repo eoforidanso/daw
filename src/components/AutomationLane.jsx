@@ -13,9 +13,13 @@ export default function AutomationLane({ lane, onAdd, onUpdate, onRemove, totalB
   const def    = AUTO_PARAMS[lane.param] ?? { min: 0, max: 100, color: 'var(--accent-cyan)', label: lane.param };
   const { min, max, color } = def;
 
-  const laneW    = totalBeats * PX_PER_BEAT;
-  const beatToX  = (beat) => (beat / totalBeats) * laneW;
-  const xToBeat  = (x)    => Math.max(0, Math.min(totalBeats, (x / laneW) * totalBeats));
+  // Guard against near-zero-duration clips: a zero totalBeats would make
+  // laneW 0 and turn every beat<->pixel conversion into a NaN (division by
+  // zero), corrupting point positions instead of just looking degenerate.
+  const safeBeats = totalBeats > 0 ? totalBeats : 0.25;
+  const laneW    = safeBeats * PX_PER_BEAT;
+  const beatToX  = (beat) => (beat / safeBeats) * laneW;
+  const xToBeat  = (x)    => Math.max(0, Math.min(safeBeats, (x / laneW) * safeBeats));
 
   const valToY  = (v) => LANE_H - ((v - min) / (max - min)) * LANE_H;
   const yToVal  = (y) => Math.max(min, Math.min(max, min + (1 - y / LANE_H) * (max - min)));

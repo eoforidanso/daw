@@ -179,3 +179,43 @@ describe('MasteringChain teardown', () => {
     expect(chain._links).toEqual([]);
   });
 });
+
+describe('MasteringChain getters (UI resync on remount)', () => {
+  let chain;
+  beforeEach(() => { nid = 0; chain = new MasteringChain(fakeCtx()); });
+
+  it('getters reflect setters, so a remounted UI can read true live state instead of hardcoded defaults', () => {
+    chain.setStereoWidth(1.5);
+    chain.setStereoBypass(true);
+    chain.setBandComp('mid', { threshold: -18, ratio: 6 });
+    chain.setBandBypass(true);
+
+    expect(chain.getStereoWidth()).toBe(1.5);
+    expect(chain.isStereoBypassed()).toBe(true);
+    expect(chain.isBandBypassed()).toBe(true);
+    expect(chain.getBandComp('mid')).toEqual({ threshold: -18, ratio: 6 });
+  });
+
+  it('getBandComp falls back to defaults for an unknown band', () => {
+    expect(chain.getBandComp('sub')).toEqual({ threshold: -24, ratio: 3 });
+  });
+
+  it('reset() restores default width/bypass/band params and re-links the full chain', () => {
+    chain.setStereoWidth(1.8);
+    chain.setStereoBypass(true);
+    chain.setBandBypass(true);
+    chain.setBandComp('low', { threshold: -10, ratio: 8 });
+
+    chain.reset();
+
+    expect(chain.getStereoWidth()).toBe(1);
+    expect(chain.isStereoBypassed()).toBe(false);
+    expect(chain.isBandBypassed()).toBe(false);
+    expect(chain.getBandComp('low')).toEqual({ threshold: -24, ratio: 3 });
+    // Both stages should be back in the routing after reset (mirrors the
+    // "un-bypassing restores the full chain" assertion above).
+    expect(isLinked(chain.input, chain._stereoIn)).toBe(true);
+    expect(isLinked(chain._stereoOut, chain._bandIn)).toBe(true);
+    expect(isLinked(chain._bandOut, chain.output)).toBe(true);
+  });
+});

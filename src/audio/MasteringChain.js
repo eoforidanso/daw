@@ -121,6 +121,23 @@ export class MasteringChain {
   setBandBypass(bypassed) { this._bandBypassed = !!bypassed; this._rebuildRouting(); }
   getBandReduction(band) { return this._bandComps[band]?.reduction ?? 0; }
 
+  // ── Getters (let UI resync to live engine state on mount) ─────
+  getStereoWidth() { return this._widthGain.gain.value; }
+  isStereoBypassed() { return this._stereoBypassed; }
+  isBandBypassed() { return this._bandBypassed; }
+  getBandComp(band) {
+    const c = this._bandComps[band];
+    return c ? { threshold: c.threshold.value, ratio: c.ratio.value } : { threshold: -24, ratio: 3 };
+  }
+
+  reset() {
+    this._widthGain.gain.value = 1;
+    this._stereoBypassed = false;
+    this._bandBypassed = false;
+    Object.values(this._bandComps).forEach(c => { c.threshold.value = -24; c.ratio.value = 3; });
+    this._rebuildRouting();
+  }
+
   disconnect() {
     this._links.forEach(([from, to]) => { try { from.disconnect(to); } catch {} });
     this._links = [];

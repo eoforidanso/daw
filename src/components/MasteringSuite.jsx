@@ -32,8 +32,8 @@ function KnobReadout({ value, min, max, onChange, label, color, format }) {
   );
 }
 
-function BandStrip({ band, onChange, reduction }) {
-  const [state, setState] = useState({ threshold: -24, ratio: 3 });
+function BandStrip({ band, onChange, reduction, initial }) {
+  const [state, setState] = useState(initial ?? { threshold: -24, ratio: 3 });
   const update = (key, val) => {
     const next = { ...state, [key]: val };
     setState(next);
@@ -67,11 +67,18 @@ export default function MasteringSuite({
   setStereoWidth, setStereoBypass,
   setBandComp, setBandBypass, getBandReduction,
   setMasterLimiter, getMasterLimiterReduction,
+  getStereoWidth, isStereoBypassed, isBandBypassed, getBandComp, getMasterLimiter,
 }) {
-  const [width, setWidth]           = useState(100); // 0-200%, mapped to 0-2 gain
-  const [stereoBypassed, setStereoBypassedState] = useState(false);
-  const [bandBypassed, setBandBypassedState]     = useState(false);
-  const [limiter, setLimiterState]  = useState({ threshold: -1, release: 50 });
+  // Lazy initializers pull the live engine state on mount, so switching back
+  // to this tab (it unmounts when the bottom tab changes) reflects whatever
+  // was actually set last, instead of resetting to hardcoded defaults.
+  const [width, setWidth]           = useState(() => Math.round((getStereoWidth?.() ?? 1) * 100));
+  const [stereoBypassed, setStereoBypassedState] = useState(() => isStereoBypassed?.() ?? false);
+  const [bandBypassed, setBandBypassedState]     = useState(() => isBandBypassed?.() ?? false);
+  const [limiter, setLimiterState]  = useState(() => {
+    const l = getMasterLimiter?.() ?? { threshold: -1, release: 0.05 };
+    return { threshold: l.threshold, release: Math.round(l.release * 1000) };
+  });
   const [bandGr, setBandGr]         = useState({ low: 0, mid: 0, high: 0 });
   const [limGr, setLimGr]           = useState(0);
 
@@ -132,7 +139,8 @@ export default function MasteringSuite({
         </div>
         <div style={{ display: 'flex', gap: 10 }}>
           {BANDS.map(band => (
-            <BandStrip key={band.key} band={band} onChange={setBandComp} reduction={bandGr[band.key]} />
+            <BandStrip key={band.key} band={band} onChange={setBandComp} reduction={bandGr[band.key]}
+              initial={getBandComp?.(band.key)} />
           ))}
         </div>
       </section>

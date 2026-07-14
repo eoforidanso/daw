@@ -433,6 +433,7 @@ export default function App() {
           )}
           {bottomTab === 'master' && (
             <MasteringSuite
+              key={daw.templateVersion}
               isPlaying={daw.isPlaying}
               setStereoWidth={daw.setStereoWidth}
               setStereoBypass={daw.setStereoBypass}
@@ -441,6 +442,11 @@ export default function App() {
               getBandReduction={daw.getBandReduction}
               setMasterLimiter={daw.setMasterLimiter}
               getMasterLimiterReduction={daw.getMasterLimiterReduction}
+              getStereoWidth={daw.getStereoWidth}
+              isStereoBypassed={daw.isStereoBypassed}
+              isBandBypassed={daw.isBandBypassed}
+              getBandComp={daw.getBandComp}
+              getMasterLimiter={daw.getMasterLimiter}
             />
           )}
           {bottomTab === 'synth' && (

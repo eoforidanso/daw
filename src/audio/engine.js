@@ -110,6 +110,18 @@ class AudioEngine {
   setBandComp(band, opts)    { this.masteringChain?.setBandComp(band, opts); }
   setBandBypass(bypassed)    { this.masteringChain?.setBandBypass(bypassed); }
   getBandReduction(band)     { return this.masteringChain?.getBandReduction(band) ?? 0; }
+  getStereoWidth()           { return this.masteringChain?.getStereoWidth() ?? 1; }
+  isStereoBypassed()         { return this.masteringChain?.isStereoBypassed() ?? false; }
+  isBandBypassed()           { return this.masteringChain?.isBandBypassed() ?? false; }
+  getBandComp(band)          { return this.masteringChain?.getBandComp(band) ?? { threshold: -24, ratio: 3 }; }
+  getMasterLimiter() {
+    const c = this.masterLimiter;
+    return { threshold: c?.threshold.value ?? -1, release: c?.release.value ?? 0.05 };
+  }
+  resetMastering() {
+    this.masteringChain?.reset();
+    this.setMasterLimiter({ threshold: -1, release: 0.05 });
+  }
 
   // Integrated LUFS approximation (momentary RMS → LUFS-M ≈ -0.691 + 10*log10(RMS²))
   getLUFS() {

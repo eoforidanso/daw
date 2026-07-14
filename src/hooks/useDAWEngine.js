@@ -276,6 +276,7 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
   const [armedTracks, setArmedTracks]        = useState(new Set());
   const [selectedClipId, setSelectedClipId] = useState(null);
   const [projectName, setProjectName]        = useState('Untitled');
+  const [templateVersion, setTemplateVersion] = useState(0);
 
   // Plugin instances: { [trackId]: [{ pluginId, instanceId, def, node, params }] }
   const [pluginInstances, setPluginInstances] = useState({});
@@ -595,7 +596,7 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
         try {
           const audioBuffer   = await recorderRef.current.stop(engine.ctx);
           const waveformData  = Recorder.peaks(audioBuffer);
-          const durationBeats = (audioBuffer.duration * bpmRef.current) / 60;
+          const durationBeats = Math.max(0.25, (audioBuffer.duration * bpmRef.current) / 60);
           armedRef.current.forEach(trackId => {
             const track = tracksRef.current.find(t => t.id === trackId);
             dispatchClips({
@@ -1091,6 +1092,25 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
 
   // ── Apply template / restore snapshot ────────────────────────────
   // Templates use template.name for display; snapshots use template.projectName.
+  // Mastering suite bridge — stable identities (engine is a module-level
+  // singleton) so MasteringSuite's polling effect doesn't tear down/rebuild
+  // its interval on every parent re-render.
+  const getLUFS                  = useCallback(() => engine.getLUFS?.() ?? -70, []);
+  const getMasterCompReduction   = useCallback(() => engine.getMasterCompReduction?.() ?? 0, []);
+  const setMasterComp            = useCallback((p) => engine.setMasterComp?.(p), []);
+  const setMasterLimiter         = useCallback((p) => engine.setMasterLimiter?.(p), []);
+  const getMasterLimiterReduction = useCallback(() => engine.getMasterLimiterReduction?.() ?? 0, []);
+  const getMasterLimiter         = useCallback(() => engine.getMasterLimiter?.() ?? { threshold: -1, release: 0.05 }, []);
+  const setStereoWidth           = useCallback((v) => engine.setStereoWidth?.(v), []);
+  const setStereoBypass          = useCallback((b) => engine.setStereoBypass?.(b), []);
+  const setBandComp              = useCallback((band, p) => engine.setBandComp?.(band, p), []);
+  const setBandBypass            = useCallback((b) => engine.setBandBypass?.(b), []);
+  const getBandReduction         = useCallback((band) => engine.getBandReduction?.(band) ?? 0, []);
+  const getStereoWidth           = useCallback(() => engine.getStereoWidth?.() ?? 1, []);
+  const isStereoBypassed         = useCallback(() => engine.isStereoBypassed?.() ?? false, []);
+  const isBandBypassed           = useCallback(() => engine.isBandBypassed?.() ?? false, []);
+  const getBandComp              = useCallback((band) => engine.getBandComp?.(band) ?? { threshold: -24, ratio: 3 }, []);
+
   const applyTemplate = useCallback((template) => {
     (template.tracks ?? []).forEach(t => {
       if (!engine.getBus(t.id)) engine.createBus(t.id, { volume: t.volume, pan: t.pan, mute: t.mute });
@@ -1104,6 +1124,8 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
     setSequencerSteps(template.steps ?? {});
     setStepProbs(template.stepProbs ?? DEFAULT_PROBS);
     setStepVels(template.stepVels  ?? DEFAULT_VELS);
+    engine.resetMastering?.();
+    setTemplateVersion(v => v + 1);
   }, []);
 
   // ── Cleanup ──────────────────────────────────────────────────────
@@ -1143,16 +1165,21 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
     grooveTemplate, setGrooveTemplate,
     chordMode, setChordMode,
     sidechainMap, setSidechainMap,
-    getLUFS: () => engine.getLUFS?.() ?? -70,
-    getMasterCompReduction: () => engine.getMasterCompReduction?.() ?? 0,
-    setMasterComp: (p) => engine.setMasterComp?.(p),
-    setMasterLimiter: (p) => engine.setMasterLimiter?.(p),
-    getMasterLimiterReduction: () => engine.getMasterLimiterReduction?.() ?? 0,
-    setStereoWidth: (v) => engine.setStereoWidth?.(v),
-    setStereoBypass: (b) => engine.setStereoBypass?.(b),
-    setBandComp: (band, p) => engine.setBandComp?.(band, p),
-    setBandBypass: (b) => engine.setBandBypass?.(b),
-    getBandReduction: (band) => engine.getBandReduction?.(band) ?? 0,
+    getLUFS,
+    getMasterCompReduction,
+    setMasterComp,
+    setMasterLimiter,
+    getMasterLimiterReduction,
+    getMasterLimiter,
+    setStereoWidth,
+    setStereoBypass,
+    setBandComp,
+    setBandBypass,
+    getBandReduction,
+    getStereoWidth,
+    isStereoBypassed,
+    isBandBypassed,
+    getBandComp,
     // Arp
     arpEnabled, setArpEnabled,
     arpChord,   setArpChord,
@@ -1192,6 +1219,6 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
     // Project
     projectName, setProjectName, saveProject, loadProject,
     // Template
-    applyTemplate,
+    applyTemplate, templateVersion,
   };
 }
