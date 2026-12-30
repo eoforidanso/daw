@@ -92,8 +92,8 @@ export const TEMPLATES = {
       { id: 3, name: 'HI-HAT',  color: '#00d4b4', type: 'drum',  volume: 45, pan: 0,   mute: false, solo: false },
       { id: 4, name: 'CLAP',    color: '#9b72ff', type: 'drum',  volume: 30, pan: 0,   mute: false, solo: false },
       { id: 5, name: 'BASS',    color: '#9b72ff', type: 'synth', volume: 72, pan: -5,  mute: false, solo: false },
-      { id: 6, name: 'PIANO',   color: '#ffbe45', type: 'synth', volume: 65, pan: 10,  mute: false, solo: false },
-      { id: 7, name: 'GUITAR',  color: '#4a9eff', type: 'synth', volume: 50, pan: -15, mute: false, solo: false },
+      { id: 6, name: 'PIANO',   color: '#ffbe45', type: 'synth', voice: 'epiano', volume: 65, pan: 10,  mute: false, solo: false },
+      { id: 7, name: 'GUITAR',  color: '#4a9eff', type: 'synth', voice: 'guitar', volume: 50, pan: -15, mute: false, solo: false },
       { id: 8, name: 'ATMOS',   color: '#00d4b4', type: 'fx',    volume: 38, pan: 0,   mute: false, solo: false },
     ],
     synthParams: {

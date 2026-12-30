@@ -144,8 +144,8 @@ export default function ProjectModal({ projectName, onSave, onLoad, onClose, onR
 
         {/* Hints */}
         <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: 'var(--text-muted)', lineHeight: 1.8, letterSpacing: '0.08em' }}>
-          <div>• Tracks, tempo, clips, notes, drum pattern, synth and automation are saved.</div>
-          <div>• Mixer EQ, effects, plugins and mastering are not saved yet.</div>
+          <div>• Tracks, tempo, clips, notes, drum pattern, instruments and automation are saved.</div>
+          <div>• Mixer EQ, effects, plugins, mastering and swing are saved too.</div>
           <div>• Recorded audio is embedded as base64 WAV.</div>
           <div>• Click outside or ✕ to close.</div>
         </div>

@@ -43,7 +43,7 @@ async function b64toAudioBuffer(b64, ctx) {
 
 export const ProjectIO = {
   async save(state) {
-    const { name = 'Untitled', bpm, tracks, clips, automationLanes = [], synthParams = {}, mixerEQ = {}, steps, stepProbs, stepVels } = state;
+    const { name = 'Untitled', bpm, tracks, clips, automationLanes = [], synthParams = {}, steps, stepProbs, stepVels, mix } = state;
 
     const serializedClips = await Promise.all(clips.map(async (clip) => {
       const c = { ...clip, audioBuffer: null, waveformData: null };
@@ -62,8 +62,8 @@ export const ProjectIO = {
       clips: serializedClips,
       automationLanes,
       synthParams,
-      mixerEQ,
       steps, stepProbs, stepVels,
+      mix, // effects, EQ, plugins, mastering and swing
       savedAt: new Date().toISOString(),
     };
 

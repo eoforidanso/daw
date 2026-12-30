@@ -18,8 +18,9 @@ class PluginRegistry {
     if (!def) throw new Error(`Plugin not found: ${id}`);
     const params = { ...def.defaultParams, ...overrides };
     const node   = def.create(ctx, params);
-    return { pluginId: id, instanceId: `${id}#${Date.now()}`, def, node, params: { ...params } };
+    return { pluginId: id, instanceId: `${id}#${Date.now()}_${_instance++}`, def, node, params: { ...params } };
   }
 }
 
+let _instance = 1;
 export const pluginRegistry = new PluginRegistry();

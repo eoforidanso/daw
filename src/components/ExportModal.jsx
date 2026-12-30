@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react';
-import { Bouncer }     from '../audio/Bouncer.js';
+import { Bouncer, automationLost } from '../audio/Bouncer.js';
 import { MIDIExport }  from '../audio/MIDIExport.js';
 import { MIN_SONG_BEATS, songBars } from '../audio/notes.js';
 
@@ -50,7 +50,7 @@ function BounceState({ status, pct, errMsg, blob, fmt, duration, onBounce, onReb
       <div>
         <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(9px * var(--font-scale, 1))', color: ACCENT, letterSpacing: '0.15em', fontWeight: 700 }}>RENDERING…</div>
         <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.1em', marginTop: 3 }}>
-          {pct < 50 ? 'Scheduling audio events' : pct < 80 ? 'Synthesizing audio' : 'Encoding WAV'}
+          {pct < 80 ? 'Playing the song into a file' : 'Encoding WAV'}
         </div>
       </div>
       <div style={{ marginLeft: 'auto', fontFamily: 'var(--font-mono)', fontSize: 'calc(14px * var(--font-scale, 1))', color: ACCENT, fontWeight: 700 }}>{pct}%</div>
@@ -101,14 +101,8 @@ function StemScene({ si, label, tracks, grid, state, bars, sampleRate, projectNa
     if (status === 'bouncing') return;
     setStatus('bouncing'); setPct(0); setErr('');
     try {
-      const activeTrackIds   = tracks.filter((_, ti) => grid[si]?.[ti] ?? true).map(t => t.id);
-      const activeTrackNames = tracks.filter((_, ti) => grid[si]?.[ti] ?? true).map(t => t.name.toUpperCase());
-      const filteredSteps    = Object.fromEntries(
-        Object.entries(state?.steps ?? {}).filter(([k]) => activeTrackNames.includes(k.toUpperCase()))
-      );
-      const filteredClips    = (state?.clips ?? []).filter(c => activeTrackIds.includes(c.trackId));
-      const sceneState = { ...state, steps: filteredSteps, clips: filteredClips };
-      const wav = await Bouncer.bounce(sceneState, { numBars: bars, sampleRate, onProgress: setPct });
+      const trackIds = tracks.filter((_, ti) => grid[si]?.[ti] ?? true).map(t => t.id);
+      const wav = await Bouncer.bounce(state, { trackIds, numBars: bars, sampleRate, onProgress: setPct });
       const slug = (projectName ?? 'mix').toLowerCase().replace(/\s+/g, '-');
       Bouncer.download(wav, `${slug}-scene${si + 1}-${label.replace(/\s+/g, '-').toLowerCase()}.wav`);
       setStatus('done');
@@ -283,6 +277,11 @@ export default function ExportModal({ onClose, currentState, projectName = 'mix'
           )}
 
           <div style={{ padding: '16px 20px' }}>
+            {automationLost(currentState ?? {}) && (
+              <div role="alert" style={{ fontSize: 'calc(11px * var(--font-scale, 1))', color: 'var(--accent-orange)', marginBottom: 12, lineHeight: 1.5 }}>
+                This browser cannot put automation into a WAV, so faders and effects will stay still. Use Chrome, Edge or Safari to include it.
+              </div>
+            )}
             {(!hasScenes || tab === 'full') && (
               <BounceState
                 status={status} pct={pct} errMsg={errMsg} blob={blob}

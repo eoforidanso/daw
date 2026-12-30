@@ -234,6 +234,7 @@ export default function TrackView({
   frozenTracks, onFreezeTrack,
   // clip selection + warp
   selectedClipId, onClipSelect, onClipOpen,
+  instrumentLabel, onInstrumentOpen,
   totalBeats = 32,
   warpMarkers, onAddWarpMarker, onUpdateWarpMarker, onDeleteWarpMarker,
 }) {
@@ -287,7 +288,10 @@ export default function TrackView({
                 <div className="track-header-top">
                   <div className="track-color-bar" style={{ background: t.color }} />
                   <span className="track-name">{t.name}</span>
-                  <span className="track-type-badge">{t.type.toUpperCase()}</span>
+                  {instrumentLabel?.(t) ? (
+                    <button className="track-type-badge" onClick={() => onInstrumentOpen(t.id)} title="Change this track's sound"
+                      style={{ cursor: 'pointer', border: 'none', minHeight: 0, whiteSpace: 'nowrap' }}>{instrumentLabel(t)} ▾</button>
+                  ) : <span className="track-type-badge">{t.type.toUpperCase()}</span>}
                 </div>
                 <div className="track-header-bottom">
                   <button className={`track-btn mute ${t.mute ? 'active' : ''}`}

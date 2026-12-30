@@ -1,12 +1,11 @@
 import { TrackBus } from './TrackBus.js';
-import { MasteringChain } from './MasteringChain.js';
+import { MasterBus } from './MasterBus.js';
 
 class AudioEngine {
   constructor() {
     this._ctx = null;
+    this.master = null;
     this.masterGain = null;
-    this.masteringChain = null;
-    this.masterLimiter = null;
     this.masterAnalyser = null;
     this.trackBuses = new Map();
     this._transportStart = null;
@@ -22,38 +21,13 @@ class AudioEngine {
   _boot() {
     this._ctx = new (window.AudioContext || window.webkitAudioContext)();
 
-    this.masterGain = this._ctx.createGain();
-    this.masterGain.gain.value = 0.85;
-
-    // Mastering tools (stereo width + multiband compressor) — bypassable insert
-    this.masteringChain = new MasteringChain(this._ctx);
-
-    // User-controllable master compressor
-    this.masterCompressor = this._ctx.createDynamicsCompressor();
-    this.masterCompressor.threshold.value = -18;
-    this.masterCompressor.knee.value = 8;
-    this.masterCompressor.ratio.value = 4;
-    this.masterCompressor.attack.value = 0.01;
-    this.masterCompressor.release.value = 0.25;
-
-    // Brick-wall limiter on master
-    this.masterLimiter = this._ctx.createDynamicsCompressor();
-    this.masterLimiter.threshold.value = -1;
-    this.masterLimiter.knee.value = 0;
-    this.masterLimiter.ratio.value = 20;
-    this.masterLimiter.attack.value = 0.001;
-    this.masterLimiter.release.value = 0.05;
-
     this.masterAnalyser = this._ctx.createAnalyser();
     this.masterAnalyser.fftSize = 2048;
     this.masterAnalyser.smoothingTimeConstant = 0.8;
-
-    // chain: masterGain → masteringChain (stereo width + multiband) → masterCompressor → masterLimiter → masterAnalyser → destination
-    this.masterGain.connect(this.masteringChain.input);
-    this.masteringChain.output.connect(this.masterCompressor);
-    this.masterCompressor.connect(this.masterLimiter);
-    this.masterLimiter.connect(this.masterAnalyser);
     this.masterAnalyser.connect(this._ctx.destination);
+
+    this.master     = new MasterBus(this._ctx, this.masterAnalyser);
+    this.masterGain = this.master.input;
 
     // ── Send/return buses ──────────────────────────────────────────
     // Tracks can send to FX A or FX B; returns go into masterGain
@@ -79,49 +53,24 @@ class AudioEngine {
     if (this.masterGain) this.masterGain.gain.value = v / 100;
   }
 
-  setMasterComp({ threshold, ratio, attack, release, knee } = {}) {
-    const c = this.masterCompressor;
-    if (!c) return;
-    if (threshold !== undefined) c.threshold.value = threshold;
-    if (ratio     !== undefined) c.ratio.value     = ratio;
-    if (attack    !== undefined) c.attack.value    = attack;
-    if (release   !== undefined) c.release.value   = release;
-    if (knee      !== undefined) c.knee.value      = knee;
-  }
-
-  getMasterCompReduction() {
-    return this.masterCompressor?.reduction ?? 0;
-  }
-
-  setMasterLimiter({ threshold, release } = {}) {
-    const c = this.masterLimiter;
-    if (!c) return;
-    if (threshold !== undefined) c.threshold.value = threshold;
-    if (release   !== undefined) c.release.value   = release;
-  }
-
-  getMasterLimiterReduction() {
-    return this.masterLimiter?.reduction ?? 0;
-  }
+  setMasterComp(settings)     { this.master?.setCompressor(settings); }
+  getMasterCompReduction()    { return this.master?.compressor.reduction ?? 0; }
+  setMasterLimiter(settings)  { this.master?.setLimiter(settings); }
+  getMasterLimiterReduction() { return this.master?.limiter.reduction ?? 0; }
+  getMasterSettings()         { return this.ctx && this.master.getSettings(); }
+  applyMasterSettings(s)      { if (this.ctx) this.master.applySettings(s); }
 
   // ── Mastering suite (stereo width + multiband) ────────────────────
-  setStereoWidth(v)          { this.masteringChain?.setStereoWidth(v); }
-  setStereoBypass(bypassed)  { this.masteringChain?.setStereoBypass(bypassed); }
-  setBandComp(band, opts)    { this.masteringChain?.setBandComp(band, opts); }
-  setBandBypass(bypassed)    { this.masteringChain?.setBandBypass(bypassed); }
-  getBandReduction(band)     { return this.masteringChain?.getBandReduction(band) ?? 0; }
-  getStereoWidth()           { return this.masteringChain?.getStereoWidth() ?? 1; }
-  isStereoBypassed()         { return this.masteringChain?.isStereoBypassed() ?? false; }
-  isBandBypassed()           { return this.masteringChain?.isBandBypassed() ?? false; }
-  getBandComp(band)          { return this.masteringChain?.getBandComp(band) ?? { threshold: -24, ratio: 3 }; }
-  getMasterLimiter() {
-    const c = this.masterLimiter;
-    return { threshold: c?.threshold.value ?? -1, release: c?.release.value ?? 0.05 };
-  }
-  resetMastering() {
-    this.masteringChain?.reset();
-    this.setMasterLimiter({ threshold: -1, release: 0.05 });
-  }
+  setStereoWidth(v)          { this.master?.mastering.setStereoWidth(v); }
+  setStereoBypass(bypassed)  { this.master?.mastering.setStereoBypass(bypassed); }
+  setBandComp(band, opts)    { this.master?.mastering.setBandComp(band, opts); }
+  setBandBypass(bypassed)    { this.master?.mastering.setBandBypass(bypassed); }
+  getBandReduction(band)     { return this.master?.mastering.getBandReduction(band) ?? 0; }
+  getStereoWidth()           { return this.master?.mastering.getStereoWidth() ?? 1; }
+  isStereoBypassed()         { return this.master?.mastering.isStereoBypassed() ?? false; }
+  isBandBypassed()           { return this.master?.mastering.isBandBypassed() ?? false; }
+  getBandComp(band)          { return this.master?.mastering.getBandComp(band) ?? { threshold: -24, ratio: 3 }; }
+  getMasterLimiter()         { return this.master?.getSettings().limiter ?? { threshold: -1, release: 0.05 }; }
 
   // Integrated LUFS approximation (momentary RMS → LUFS-M ≈ -0.691 + 10*log10(RMS²))
   getLUFS() {
@@ -196,7 +145,7 @@ class AudioEngine {
   destroy() {
     this.trackBuses.forEach(b => b.disconnect());
     this.trackBuses.clear();
-    this.masteringChain?.disconnect();
+    this.master?.disconnect();
     this._ctx?.close();
     this._ctx = null;
   }

@@ -37,6 +37,8 @@ import { StemExport }     from './audio/StemExport.js'
 import { MIDIImport }     from './audio/MIDIImport.js'
 import { songBars }       from './audio/notes.js'
 import MidiImportReport   from './components/MidiImportReport'
+import InstrumentPicker   from './components/InstrumentPicker'
+import { instrumentInfo, trackInstrument } from './audio/instruments.js'
 
 const INITIAL_SYNTH = {
   osc1Type: 'sawtooth', osc1Detune: 0,
@@ -79,6 +81,7 @@ export default function App() {
   const [currentVersionId, setCurrentVersionId]   = useState(null);
   const [showTutorial, setShowTutorial]           = useState(false);
   const [showExport, setShowExport]               = useState(false);
+  const [soundTrackId, setSoundTrackId]           = useState(null);
   const [midiReport, setMidiReport]               = useState(null);
   const [perfGrid,   setPerfGrid]                 = useState(null);
   const [perfLabels, setPerfLabels]               = useState(null);
@@ -102,8 +105,12 @@ export default function App() {
     name: daw.projectName, bpm, tracks,
     clips: daw.clips, autoLanes: daw.autoLanes,
     steps: daw.sequencerSteps, warpMarkers: daw.warpMarkers,
-    synthParams, // the WAV export plays the clips with these
+    synthParams, stepProbs: daw.stepProbs, stepVels: daw.stepVels,
   };
+  // Effects and mastering live in the audio engine, so they are read when needed.
+  const { captureMix, captureLive } = daw;
+  const projectState = useCallback(() => ({ ...autoSaveRef.current, mix: captureMix() }), [captureMix]);
+  const audibleState = useCallback(() => ({ ...projectState(), ...captureLive() }), [projectState, captureLive]);
 
   // Show tutorial on first visit, 800ms after a project loads
   useEffect(() => {
@@ -117,14 +124,14 @@ export default function App() {
   useEffect(() => {
     if (showTemplateModal) return;
     const id = setInterval(() => {
-      const state = autoSaveRef.current;
-      if (!state.tracks?.length) return;
+      if (!autoSaveRef.current.tracks?.length) return;
+      const state = projectState();
       if (AutoSave.saveDraft(state)) setLastSaved(Date.now());
       AutoSave.addRecent(state);
       setRecents(AutoSave.getRecents());
     }, 30_000);
     return () => clearInterval(id);
-  }, [showTemplateModal]);
+  }, [showTemplateModal, projectState]);
 
   const handleTrackUpdate = useCallback((id, updates) => {
     setTracks(prev => prev.map(t => t.id === id ? { ...t, ...updates } : t));
@@ -132,17 +139,16 @@ export default function App() {
 
   const handleStemExport = useCallback(async () => {
     try {
-      await StemExport.export({
-        bpm, tracks,
-        steps: daw.sequencerSteps,
-        clips: daw.clips,
-        synthParams,
-      }, { numBars: songBars(daw.clips) });
+      const state = audibleState();
+      await StemExport.export(state, { numBars: songBars(state.clips) });
     } catch (e) { console.error('Stem export failed:', e); }
-  }, [bpm, tracks, daw.sequencerSteps, daw.clips, synthParams]);
+  }, [audibleState]);
 
+  // For every track, including those with knob settings of their own.
   const handleSynthUpdate = useCallback((key, value) => {
     setSynthParams(prev => ({ ...prev, [key]: value }));
+    setTracks(prev => prev.some(t => t.synthParams)
+      ? prev.map(t => t.synthParams ? { ...t, synthParams: { ...t.synthParams, [key]: value } } : t) : prev);
   }, []);
 
   const handleApplyTemplate = useCallback((template) => {
@@ -184,6 +190,7 @@ export default function App() {
       steps:       project.steps ?? daw.sequencerSteps,
       stepProbs:   project.stepProbs,
       stepVels:    project.stepVels,
+      mix:         project.mix,
     });
   }, [daw, bpm, tracks, handleApplyTemplate]);
 
@@ -205,14 +212,15 @@ export default function App() {
   }, []);
 
   const handleVersionSnapshot = useCallback((label) => {
-    const entry = VersionHistory.snapshot(autoSaveRef.current, label);
+    const entry = VersionHistory.snapshot(projectState(), label);
     setCurrentVersionId(entry.id);
-  }, []);
+  }, [projectState]);
 
   const handleVersionRestore = useCallback((snapshot) => {
-    handleApplyTemplate(snapshot);
+    // Versions saved before effects were kept leave the current ones alone.
+    handleApplyTemplate({ ...snapshot, mix: snapshot.mix ?? captureMix() });
     setCurrentVersionId(snapshot.id);
-  }, [handleApplyTemplate]);
+  }, [handleApplyTemplate, captureMix]);
 
   const handleBottomTab = useCallback((id) => {
     setBottomTab(id);
@@ -267,7 +275,29 @@ export default function App() {
     const name  = c.name ?? c.label ?? 'Clip';
     return { id: c.id, label: `${name === track ? track : `${track} — ${name}`} (${c.notes?.length ?? 0} notes)` };
   });
-  const drumTracks = tracks.filter(t => t.type === 'drum');
+  // Imported drum parts are played from their notes, so the Beat Grid has nothing for them.
+  const drumTracks = tracks.filter(t => t.type === 'drum' && !daw.clips.some(c => c.trackId === t.id && c.isDrums));
+
+  // null for tracks that do not play an instrument
+  const instrumentOf = (track) => {
+    if (track.type === 'drum' || track.type === 'audio') return null;
+    return trackInstrument(track, daw.clips.find(c => c.trackId === track.id && c.type === 'midi'));
+  };
+  const playable   = tracks.filter(t => t.type !== 'audio');
+  const soundTrack = playable.find(t => t.id === soundTrackId) ?? playable.find(t => instrumentOf(t)) ?? playable[0];
+  const soundOf    = soundTrack && instrumentOf(soundTrack);
+
+  const handleInstrumentChange = (trackId, voice) => {
+    handleTrackUpdate(trackId, { voice });
+    // Keep a later .mid export in step with what is heard here.
+    daw.clips.filter(c => c.trackId === trackId && c.program !== undefined)
+      .forEach(c => daw.updateClip(c.id, { program: instrumentInfo(voice).program }));
+  };
+  const handlePreview = (track, voice) => {
+    const deep = instrumentInfo(voice).group === 'Bass';
+    const keys = !voice ? [36, 42, 38, 46] : deep ? [36, 43, 48] : [60, 64, 67, 72];
+    keys.forEach((k, i) => setTimeout(() => daw.playNote(440 * 2 ** ((k - 69) / 12), 0.4, track.id), i * 240));
+  };
 
   return (
     <div className="daw-root">
@@ -297,7 +327,7 @@ export default function App() {
       {showExport && (
         <ExportModal
           onClose={() => setShowExport(false)}
-          currentState={autoSaveRef.current}
+          currentState={audibleState()}
           projectName={daw.projectName}
           sceneGrid={perfGrid}
           sceneLabels={perfLabels}
@@ -396,6 +426,8 @@ export default function App() {
               onClipSelect={setSelectedClipId}
               onClipOpen={id => { setPianoClipId(id); setCenterTab('piano'); }}
               totalBeats={daw.loopBeats}
+              instrumentLabel={t => { const v = instrumentOf(t); return v && instrumentInfo(v).label.replace(' (knobs)', ''); }}
+              onInstrumentOpen={id => { setSoundTrackId(id); handleBottomTab('synth'); }}
               warpMarkers={daw.warpMarkers}
               onAddWarpMarker={daw.addWarpMarker}
               onUpdateWarpMarker={daw.updateWarpMarker}
@@ -469,6 +501,9 @@ export default function App() {
         <div className="bottom-content">
           {bottomTab === 'mixer' && (
             <Mixer
+              key={daw.templateVersion}
+              getTrackSettings={daw.getTrackSettings}
+              getMasterSettings={daw.getMasterSettings}
               tracks={tracks}
               onTrackUpdate={handleTrackUpdate}
               isPlaying={daw.isPlaying}
@@ -506,8 +541,10 @@ export default function App() {
           )}
           {bottomTab === 'synth' && (
             <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-              {/* Chord mode bar */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 12px', borderBottom: '1px solid var(--border-faint)', flexShrink: 0 }}>
+              {/* Instrument and chord mode bar */}
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: '5px 12px', borderBottom: '1px solid var(--border-faint)', flexShrink: 0 }}>
+                <InstrumentPicker tracks={playable} track={soundTrack} instrument={soundOf}
+                  onTrackChange={setSoundTrackId} onInstrumentChange={handleInstrumentChange} onPreview={handlePreview} />
                 <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', letterSpacing: '0.15em', color: 'var(--text-muted)' }}>CHORD MODE</span>
                 <button onClick={() => daw.setChordMode(c => ({ ...c, enabled: !c.enabled }))}
                   style={{ height: 18, padding: '0 8px', borderRadius: 2, border: `1px solid ${daw.chordMode.enabled ? 'var(--accent-cyan)' : 'var(--border-default)'}`, background: daw.chordMode.enabled ? 'rgba(0,212,180,0.15)' : 'var(--bg-element)', color: daw.chordMode.enabled ? 'var(--accent-cyan)' : 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', cursor: 'pointer' }}>
@@ -521,7 +558,18 @@ export default function App() {
                 ))}
               </div>
               <div style={{ flex: 1, overflow: 'hidden' }}>
-                <SynthPanel params={synthParams} onUpdate={handleSynthUpdate} />
+                {!soundTrack || soundOf === 'synth' ? (
+                  <SynthPanel params={soundTrack?.synthParams ?? synthParams}
+                    onUpdate={(key, value) => (soundTrack
+                      ? handleTrackUpdate(soundTrack.id, { synthParams: { ...(soundTrack.synthParams ?? synthParams), [key]: value } })
+                      : handleSynthUpdate(key, value))} />
+                ) : (
+                  <p style={{ padding: 16, margin: 0, color: 'var(--text-secondary)', fontSize: 'calc(12px * var(--font-scale, 1))', lineHeight: 1.6 }}>
+                    {soundOf
+                      ? `${instrumentInfo(soundOf).label} is ready to play. Shape it with the EQ and effects in the MIXER, or pick "Synth (knobs)" to build a sound yourself.`
+                      : 'Drum sounds follow the notes in the clip or the Beat Grid. Shape them with the EQ and effects in the MIXER.'}
+                  </p>
+                )}
               </div>
             </div>
           )}
