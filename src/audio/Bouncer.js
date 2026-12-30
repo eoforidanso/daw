@@ -1,5 +1,6 @@
 // WAV export engine — renders the full project to a stereo WAV file using OfflineAudioContext.
 // No external libraries required: drum synthesis + synth voices are self-contained.
+import { drumVoice, noteDuration, noteGain, notePitch } from './notes.js';
 
 function midiToFreq(midi) { return 440 * Math.pow(2, (midi - 69) / 12); }
 
@@ -121,7 +122,14 @@ function makeIR(ctx) {
   return ir;
 }
 
-function scheduleSynth(ctx, clips, bpm, dest, params = {}) {
+// One hit of an imported drum part, as loud as it was played
+const DRUM_HITS = { KICK: kick, SNARE: snare, 'HI-HAT': hihat, CLAP: clap };
+function drumHit(ctx, note, t, dest) {
+  const g = ctx.createGain(); g.gain.value = noteGain(note); g.connect(dest);
+  DRUM_HITS[drumVoice(notePitch(note))](ctx, t, g);
+}
+
+function scheduleSynth(ctx, clips, bpm, dest, params = {}, endSec = Infinity) {
   const {
     osc1Type = 'sawtooth', osc2Type = 'sine',
     osc1Detune = 0, osc2Detune = 7,
@@ -142,12 +150,15 @@ function scheduleSynth(ctx, clips, bpm, dest, params = {}) {
     const cs = (clip.startBeat ?? 0) * spb;
     (clip.notes ?? []).forEach(n => {
       const t   = cs + (n.startBeat ?? 0) * spb;
-      const dur = Math.max(0.04, (n.duration ?? 0.5) * spb);
-      const freq = midiToFreq(n.note ?? 60);
+      if (t >= endSec) return;
+      if (clip.isDrums) { drumHit(ctx, n, t, dest); return; }
+      const dur = Math.max(0.04, noteDuration(n) * spb);
+      const freq = midiToFreq(notePitch(n));
+      const vel  = noteGain(n);
 
       const atk = Math.max(0.003, (attack / 1000) * 0.4);
       const dec = Math.max(0.003, (decay  / 1000) * 0.4);
-      const sus = Math.max(0.01, sustain / 100) * 0.3;
+      const sus = Math.max(0.01, sustain / 100) * 0.3 * vel;
       const rel = Math.max(0.02, (release / 1000) * 0.6);
 
       const o1 = ctx.createOscillator();
@@ -163,7 +174,7 @@ function scheduleSynth(ctx, clips, bpm, dest, params = {}) {
 
       const amp = ctx.createGain();
       amp.gain.setValueAtTime(0, t);
-      amp.gain.linearRampToValueAtTime(0.28, t + atk);
+      amp.gain.linearRampToValueAtTime(0.28 * vel, t + atk);
       amp.gain.linearRampToValueAtTime(sus, t + atk + dec);
       amp.gain.setValueAtTime(sus, t + dur);
       amp.gain.linearRampToValueAtTime(0, t + dur + rel);
@@ -201,7 +212,7 @@ export const Bouncer = {
     scheduleDrums(ctx, steps, bpm, numBars, comp);
 
     onProgress?.(28);
-    scheduleSynth(ctx, clips, bpm, comp, synthParams);
+    scheduleSynth(ctx, clips, bpm, comp, synthParams, spBar * numBars);
 
     onProgress?.(50);
     const buffer = await ctx.startRendering();

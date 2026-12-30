@@ -169,15 +169,15 @@ class AudioEngine {
   }
 
   // ── Transport clock ──────────────────────────────────────────────
-  startTransport(bpm, startBeat = 0) {
+  startTransport(bpm, startBeat = 0, delaySec = 0) {
     this._bpm = bpm;
     this._startBeat = startBeat;
-    this._transportStart = this.ctx.currentTime;
+    this._transportStart = this.ctx.currentTime + delaySec;
   }
 
   getCurrentBeat() {
     if (this._transportStart === null) return 0;
-    const elapsed = this.ctx.currentTime - this._transportStart;
+    const elapsed = Math.max(0, this.ctx.currentTime - this._transportStart);
     return this._startBeat + (elapsed * this._bpm) / 60;
   }
 

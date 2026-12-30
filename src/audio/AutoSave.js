@@ -26,8 +26,10 @@ export const AutoSave = {
   saveDraft(state) {
     try {
       localStorage.setItem(DRAFT_KEY, JSON.stringify(this.serialize(state)));
+      return true;
     } catch (e) {
       console.warn('AutoSave draft failed:', e.message);
+      return false; // usually out of browser storage
     }
   },
 

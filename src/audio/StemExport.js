@@ -1,6 +1,7 @@
 // StemExport.js — renders each track as a separate WAV file using OfflineAudioContext.
-// Self-contained: no imports from other project files. All synthesis is inline.
+// All synthesis is inline; only the note rules are shared with playback.
 // Drum track IDs: KICK=1, SNARE=2, HI-HAT=3, CLAP=4.
+import { drumVoice, noteDuration, noteGain, notePitch } from './notes.js';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -146,7 +147,13 @@ function makeIR(ctx) {
 /**
  * Schedule only MIDI clips whose trackId matches the given trackId.
  */
-function scheduleSynthStem(ctx, clips, bpm, trackId, dest, params = {}) {
+const DRUM_HITS = { KICK: kick, SNARE: snare, 'HI-HAT': hihat, CLAP: clap };
+function drumHit(ctx, note, t, dest) {
+  const g = ctx.createGain(); g.gain.value = noteGain(note); g.connect(dest);
+  DRUM_HITS[drumVoice(notePitch(note))](ctx, t, g);
+}
+
+function scheduleSynthStem(ctx, clips, bpm, trackId, dest, params = {}, endSec = Infinity) {
   const {
     osc1Type    = 'sawtooth', osc2Type    = 'sine',
     osc1Detune  = 0,          osc2Detune  = 7,
@@ -169,12 +176,15 @@ function scheduleSynthStem(ctx, clips, bpm, trackId, dest, params = {}) {
     const cs = (clip.startBeat ?? 0) * spb;
     (clip.notes ?? []).forEach(n => {
       const t    = cs + (n.startBeat ?? 0) * spb;
-      const dur  = Math.max(0.04, (n.durationBeats ?? n.duration ?? 0.5) * spb);
-      const freq = midiToFreq(n.pitch ?? n.note ?? 60);
+      if (t >= endSec) return;
+      if (clip.isDrums) { drumHit(ctx, n, t, dest); return; }
+      const dur  = Math.max(0.04, noteDuration(n) * spb);
+      const freq = midiToFreq(notePitch(n));
+      const vel  = noteGain(n);
 
       const atk = Math.max(0.003, (attack  / 1000) * 0.4);
       const dec = Math.max(0.003, (decay   / 1000) * 0.4);
-      const sus = Math.max(0.01,  sustain  / 100)   * 0.3;
+      const sus = Math.max(0.01,  sustain  / 100)   * 0.3 * vel;
       const rel = Math.max(0.02,  (release / 1000)  * 0.6);
 
       const o1 = ctx.createOscillator();
@@ -190,7 +200,7 @@ function scheduleSynthStem(ctx, clips, bpm, trackId, dest, params = {}) {
 
       const amp = ctx.createGain();
       amp.gain.setValueAtTime(0, t);
-      amp.gain.linearRampToValueAtTime(0.28, t + atk);
+      amp.gain.linearRampToValueAtTime(0.28 * vel, t + atk);
       amp.gain.linearRampToValueAtTime(sus, t + atk + dec);
       amp.gain.setValueAtTime(sus, t + dur);
       amp.gain.linearRampToValueAtTime(0, t + dur + rel);
@@ -307,7 +317,7 @@ export const StemExport = {
       if (isDrum) {
         scheduleDrumStem(ctx, steps, bpm, numBars, track.id, comp);
       } else {
-        scheduleSynthStem(ctx, clips, bpm, track.id, comp, synthParams);
+        scheduleSynthStem(ctx, clips, bpm, track.id, comp, synthParams, spBar * numBars);
       }
 
       const buffer = await ctx.startRendering();

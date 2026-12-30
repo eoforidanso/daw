@@ -1,6 +1,7 @@
 import { useState, useCallback } from 'react';
 import { Bouncer }     from '../audio/Bouncer.js';
 import { MIDIExport }  from '../audio/MIDIExport.js';
+import { MIN_SONG_BEATS, songBars } from '../audio/notes.js';
 
 const ACCENT = 'var(--accent-cyan)';
 
@@ -148,7 +149,11 @@ function StemScene({ si, label, tracks, grid, state, bars, sampleRate, projectNa
 // ── Main modal ────────────────────────────────────────────────────────────────
 
 export default function ExportModal({ onClose, currentState, projectName = 'mix', sceneGrid, sceneLabels, tracks }) {
-  const [bars,   setBars]   = useState(16);
+  // A song longer than a new project's 8 bars is exported whole unless told otherwise.
+  const wholeSong  = songBars(currentState?.clips);
+  const isLong     = wholeSong > MIN_SONG_BEATS / 4;
+  const barOptions = isLong ? [...new Set([...BAR_OPTIONS, wholeSong])].sort((a, b) => a - b) : BAR_OPTIONS;
+  const [bars,   setBars]   = useState(isLong ? wholeSong : 16);
   const [fmt,    setFmt]    = useState('wav-44');
   const [status, setStatus] = useState('idle');
   const [pct,    setPct]    = useState(0);
@@ -237,7 +242,7 @@ export default function ExportModal({ onClose, currentState, projectName = 'mix'
             <div style={{ marginBottom: 14 }}>
               <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', letterSpacing: '0.2em', color: 'var(--text-muted)', marginBottom: 7 }}>LENGTH</div>
               <div style={{ display: 'flex', gap: 6 }}>
-                {BAR_OPTIONS.map(b => (
+                {barOptions.map(b => (
                   <button key={b} onClick={() => setBars(b)} style={{
                     flex: 1, padding: '8px 0', borderRadius: 3, cursor: 'pointer',
                     border: `1px solid ${bars === b ? ACCENT : 'var(--border-default)'}`,
@@ -245,7 +250,7 @@ export default function ExportModal({ onClose, currentState, projectName = 'mix'
                     color: bars === b ? ACCENT : 'var(--text-muted)',
                     fontFamily: 'var(--font-mono)', fontSize: 'calc(8px * var(--font-scale, 1))', letterSpacing: '0.1em',
                     fontWeight: bars === b ? 700 : 400,
-                  }}>{b} bars</button>
+                  }}>{isLong && b === wholeSong ? `Whole song (${b})` : `${b} bars`}</button>
                 ))}
               </div>
             </div>
