@@ -142,7 +142,7 @@ pluginRegistry.register({
       const n = 256; const curve = new Float32Array(n);
       const k = 1 + drive * 5;
       for (let i = 0; i < n; i++) {
-        const x = (i * 2) / n - 1;
+        const x = (i * 2) / (n - 1) - 1;
         curve[i] = Math.tanh(x * k) / Math.tanh(k);
       }
       shaper.curve = curve;

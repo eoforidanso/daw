@@ -2,16 +2,18 @@ import { useReducer, useRef, useCallback, useMemo, useState, useEffect } from 'r
 import { engine }                       from '../audio/engine.js';
 import { Recorder }                     from '../audio/Recorder.js';
 import { midiEngine }                   from '../audio/MIDIEngine.js';
-import { applyAutomation, applyClipAutomation, applyModSlots, morphAt, mkPtId } from '../audio/AutomationEngine.js';
+import { applyAutomation, applyClipAutomation, applyModSlots, mkPtId } from '../audio/AutomationEngine.js';
 import { withLatencyComp }              from '../audio/timing.js';
 import { Freezer }                      from '../audio/Freezer.js';
 import { ProjectIO }                    from '../audio/ProjectIO.js';
 import { pluginRegistry }               from '../audio/PluginAPI.js';
 import { WarpEngine }                   from '../audio/WarpEngine.js';
-import { createEffect }                 from '../audio/effects.js';
+import { createEffect, mixEffects }     from '../audio/effects.js';
+import { createInputChain, processTake } from '../audio/InputChain.js';
+import { SampleStore }                  from '../audio/SampleStore.js';
 import { drumSound, playDrum, playVoice, trackInstrument } from '../audio/instruments.js';
-import { playRange, stepHit, STEP_ROWS } from '../audio/sequence.js';
-import { isAudible, songBeats }         from '../audio/notes.js';
+import { playClicks, playRange, playSteps } from '../audio/sequence.js';
+import { isAudible, meterOf, songBeats, velocityAt } from '../audio/notes.js';
 import '../plugins/index.js'; // self-registers built-ins
 
 // ── Arp sequence builder ──────────────────────────────────────────
@@ -171,7 +173,11 @@ const DEFAULT_STEPS = {
 export function useDAWEngine(tracks, bpm, synthParams = {}) {
   const [clips, dispatchClips]     = useReducer(clipsReducer, null, makeInitialClips);
   const [autoLanes, dispatchAuto]  = useReducer(autoReducer, []);
-  const loopBeats = useMemo(() => songBeats(clips), [clips]);
+  const [timeSig, setTimeSig] = useState('4/4');
+  const loopBeats = useMemo(() => songBeats(clips, timeSig), [clips, timeSig]);
+  const [isLooping, setIsLooping]     = useState(true);
+  const [isMetronome, setIsMetronome] = useState(false);
+  const [masterVolume, setMasterVolumeState] = useState(100);
   const [isPlaying, setIsPlayingState]       = useState(false);
   const [isRecording, setIsRecordingState]   = useState(false);
   const [currentBeat, setCurrentBeat]        = useState(-1);
@@ -214,6 +220,7 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
   const [selectedDeviceId, setSelectedDeviceId] = useState('default');
   const [isMonitoring, setIsMonitoringState]    = useState(false);
   const [inputGain, setInputGainState]          = useState(75);
+  const [inputOptions, setInputOptions]         = useState({ stereo: false, invert: false, hpf: false, pad: false });
   const [latencyCompensation, setLatencyCompensation] = useState(0);
   const [inputLevel, setInputLevel]     = useState(0);
   const [inputActive, setInputActive]   = useState(false);
@@ -233,8 +240,8 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
   modSlotsRef.current = modSlots;
 
   const timerRef        = useRef(null);
-  const stepRef         = useRef(0);
-  const nextTimeRef     = useRef(0);
+  const lastPassRef     = useRef(null); // with Loop off, the time through the song to stop after
+  const stopRef         = useRef(null);
   const isPlayingRef    = useRef(false);
   const bpmRef          = useRef(bpm);
   const tracksRef       = useRef(tracks);
@@ -264,6 +271,13 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
   probsRef.current       = stepProbs;
   velsRef.current        = stepVels;
   swingRef.current       = swing;
+  const timeSigRef     = useRef(timeSig);     timeSigRef.current     = timeSig;
+  const loopingRef     = useRef(isLooping);   loopingRef.current     = isLooping;
+  const metronomeRef   = useRef(isMetronome); metronomeRef.current   = isMetronome;
+  const sidechainRef   = useRef(sidechainMap); sidechainRef.current  = sidechainMap;
+  const warpRef        = useRef(warpMarkers); warpRef.current        = warpMarkers;
+  const inputRef       = useRef(null);        inputRef.current       = { gain: inputGain, ...inputOptions };
+  const latencyRef     = useRef(0);           latencyRef.current     = latencyCompensation;
   trackSwingsRef.current = trackSwings;
   morphDataRef.current   = morphData;
   autoRecordingRef.current  = autoRecording;
@@ -280,7 +294,7 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
   const liveWaveformRef    = useRef([]);
   const LIVE_WAVEFORM_LEN  = 300;
   const inputStreamRef   = useRef(null);
-  const inputGainRef     = useRef(null);
+  const inputChainRef    = useRef(null);
   const inputSourceRef   = useRef(null);
   const inputAnalyserRef = useRef(null);
   const levelRafRef      = useRef(null);
@@ -288,7 +302,7 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
   const armedRef         = useRef(armedTracks);
   const devIdRef         = useRef(selectedDeviceId);
 
-  useEffect(() => { bpmRef.current    = bpm; },            [bpm]);
+  useEffect(() => { bpmRef.current    = bpm; if (isPlayingRef.current) engine.setTempo(bpm); }, [bpm]);
   useEffect(() => { tracksRef.current = tracks; },         [tracks]);
   useEffect(() => { stepsRef.current  = sequencerSteps; }, [sequencerSteps]);
   useEffect(() => { armedRef.current  = armedTracks; },    [armedTracks]);
@@ -317,19 +331,33 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
       bus.setPan(t.pan);
       bus.setMute(!isAudible(t, tracks));
     });
-  }, [tracks]);
+  }, [tracks, modSlots]); // a mod slot that is switched off must let go of the fader
 
-  // ── Clip, audio and arpeggiator scheduler ────────────────────────
-  // Runs on every tick and picks up exactly where the last one stopped, so a
-  // note between two 16th steps is never skipped, whatever the tempo.
-  const scheduleClips = useCallback(() => {
+  useEffect(() => { engine.setMixEffects(mixEffects(synthParams)); }, [synthParams]);
+
+  useEffect(() => {
+    engine.trackBuses.forEach((bus, id) => bus.setSidechain(engine.getBus(sidechainMap[id])));
+  }, [sidechainMap, templateVersion]);
+
+  // ── Scheduler ─────────────────────────────────────────────────────
+  // Runs every 25 ms and picks up exactly where the last run stopped, so nothing
+  // between two runs is skipped, whatever the tempo.
+  const scheduler = useCallback(() => {
     const ctx     = engine.ctx;
     const loop    = loopBeatsRef.current;
     const beatNow = engine.getCurrentBeat();
     const spb     = 60 / bpmRef.current;
+
+    // With Loop off, stop at the end of this time through the song. A recording is never cut off.
+    if (loopingRef.current || recorderRef.current.isRecording) lastPassRef.current = null;
+    else lastPassRef.current ??= Math.floor(beatNow / loop);
+    const end = lastPassRef.current === null ? Infinity : (lastPassRef.current + 1) * loop;
+    if (beatNow >= end) { stopRef.current(); return; }
+    timerRef.current = setTimeout(scheduler, 25);
+
     // After a stall (a background tab), skip what is long past instead of playing it all at once.
-    const from    = Math.max(clipBeatRef.current, beatNow - 0.1 / spb);
-    const to      = beatNow + 0.13 / spb;
+    const from = Math.max(clipBeatRef.current, beatNow - 0.1 / spb);
+    const to   = Math.min(end, beatNow + 0.13 / spb);
     if (to <= from) return;
     clipBeatRef.current = to;
 
@@ -337,49 +365,31 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
     applyAutomation(autoRef.current, beatNow % loop, engine);
     applyClipAutomation(clipsRef.current, beatNow % loop, engine);
 
-    playRange({
-      clips: clipsRef.current, tracks: tracksRef.current, bpm: bpmRef.current,
-      synthParams: synthParamsRef.current, chordMode: chordModeRef.current,
-      arp: { enabled: arpEnabledRef.current, notes: arpSeqRef.current, rate: arpRateRef.current, gate: arpGateRef.current, trackId: arpTrackIdRef.current },
-    }, from, to, {
+    const out = {
       ctx, loop,
       timeOf:  (beat, track) => withLatencyComp(engine.beatToTime(beat), track?.latencyComp, ctx.currentTime),
       destFor: (trackId) => engine.getBus(trackId)?.input ?? engine.masterGain,
       onVoice: keepVoice,
+    };
+    playRange({
+      clips: clipsRef.current, tracks: tracksRef.current, bpm: bpmRef.current, warpMarkers: warpRef.current,
+      synthParams: synthParamsRef.current, chordMode: chordModeRef.current,
+      arp: { enabled: arpEnabledRef.current, notes: arpSeqRef.current, rate: arpRateRef.current, gate: arpGateRef.current, trackId: arpTrackIdRef.current },
+    }, from, to, out);
+    playSteps({
+      tracks: tracksRef.current, steps: stepsRef.current, stepProbs: probsRef.current, stepVels: velsRef.current,
+      morph: morphDataRef.current, autoLanes: autoRef.current,
+      feel: { swing: swingRef.current, trackSwings: trackSwingsRef.current, groove: grooveRef.current, timeSig: timeSigRef.current },
+    }, from, to, {
+      ...out,
+      onStep: (idx, time) => setTimeout(() => { if (isPlayingRef.current) setCurrentBeat(idx); }, (time - ctx.currentTime) * 1000),
     });
+    // Straight to the speakers: a click is not part of the mix.
+    if (metronomeRef.current) playClicks(from, to, { ...out, dest: ctx.destination, timeSig: timeSigRef.current });
   }, []);
 
-  // ── Sequencer scheduler ──────────────────────────────────────────
-  const scheduler = useCallback(() => {
-    scheduleClips();
-    const ctx = engine.ctx;
-    const comp = latencyCompensation / 1000;
-    const secsPerStep = (60 / bpmRef.current) / 4;
-    while (nextTimeRef.current < ctx.currentTime + 0.12) {
-      const idx  = stepRef.current;
-      const when = Math.max(ctx.currentTime, nextTimeRef.current - comp);
-      // A drawn morph curve wins over the slider
-      const morph = { ...morphDataRef.current };
-      morph.amount = morphAt(autoRef.current, engine.getCurrentBeat() % loopBeatsRef.current) ?? morph.amount;
-      STEP_ROWS.forEach(([name, busId]) => {
-        const track = tracksRef.current.find(x => x.name === name);
-        if (track?.mute) return;
-        const hit = stepHit(name, idx, {
-          steps: stepsRef.current, stepProbs: probsRef.current, stepVels: velsRef.current, morph,
-          feel: { swing: swingRef.current, trackSwings: trackSwingsRef.current, groove: grooveRef.current },
-        });
-        if (!hit) return;
-        const time = withLatencyComp(when + hit.offset * secsPerStep, track?.latencyComp, ctx.currentTime);
-        keepVoice(playDrum(ctx, engine.getBus(busId)?.input ?? engine.masterGain, name, time, hit.velocity / 100));
-      });
-
-      const delay = Math.max(0, (when - ctx.currentTime) * 1000);
-      setTimeout(() => { if (isPlayingRef.current) setCurrentBeat(idx); }, delay);
-      nextTimeRef.current += secsPerStep;
-      stepRef.current = (stepRef.current + 1) % 16;
-    }
-    timerRef.current = setTimeout(scheduler, 25);
-  }, [latencyCompensation, scheduleClips]);
+  // Where the song is, in beats from its start; 0 when stopped.
+  const getBeat = useCallback(() => (isPlayingRef.current ? engine.getCurrentBeat() % loopBeatsRef.current : 0), []);
 
   const startLiveWaveformTap = useCallback(() => {
     const stream = recorderRef.current.stream;
@@ -424,14 +434,13 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
       // Drums and clips count from the same moment.
       engine.startTransport(bpmRef.current, 0, 0.05);
       clipBeatRef.current = 0;
-      stepRef.current = 0;
-      nextTimeRef.current = engine.ctx.currentTime + 0.05;
+      lastPassRef.current = null;
       scheduler();
       if (armedRef.current.size > 0) {
         try {
           setIsRecordingState(true);
-          recStartRef.current = 0;
-          await recorderRef.current.start(devIdRef.current);
+          await recorderRef.current.start(devIdRef.current, inputRef.current.stereo);
+          recStartRef.current = engine.getCurrentBeat(); // opening the microphone takes a moment
           startLiveWaveformTap();
         } catch (e) { console.warn('Record start failed:', e.message); setIsRecordingState(false); }
       }
@@ -442,7 +451,11 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
       if (recorderRef.current.isRecording) {
         stopLiveWaveformTap();
         try {
-          const audioBuffer   = await recorderRef.current.stop(engine.ctx);
+          const raw = await recorderRef.current.stop(engine.ctx);
+          // The offset moves the take; what would land before the song starts is trimmed off.
+          const beatsPerSec   = bpmRef.current / 60;
+          const at            = recStartRef.current + (latencyRef.current / 1000) * beatsPerSec;
+          const audioBuffer   = await processTake(raw, inputRef.current, Math.max(0, -at) / beatsPerSec);
           const waveformData  = Recorder.peaks(audioBuffer);
           const durationBeats = Math.max(0.25, (audioBuffer.duration * bpmRef.current) / 60);
           armedRef.current.forEach(trackId => {
@@ -450,7 +463,7 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
             dispatchClips({
               type: 'ADD_CLIP',
               clip: {
-                id: cuid(), trackId, startBeat: recStartRef.current, durationBeats,
+                id: cuid(), trackId, startBeat: Math.max(0, at), durationBeats,
                 type: 'audio', name: 'REC', color: track?.color ?? '#ff4466',
                 audioBuffer, waveformData,
               },
@@ -461,6 +474,7 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
       }
     }
   }, [scheduler, startLiveWaveformTap, stopLiveWaveformTap]);
+  stopRef.current = () => setIsPlaying(false);
 
   // ── Piano / MIDI note playback ───────────────────────────────────
   const playNote = useCallback((freq, duration = 0.4, trackId = 6) => {
@@ -510,7 +524,7 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
 
   const stopInput = useCallback(() => {
     cancelAnimationFrame(levelRafRef.current);
-    [inputSourceRef, inputGainRef, inputAnalyserRef].forEach(r => {
+    [inputSourceRef, inputChainRef, inputAnalyserRef].forEach(r => {
       try { r.current?.disconnect(); } catch {}
       r.current = null;
     });
@@ -528,20 +542,20 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
         audio: {
           deviceId: deviceId && deviceId !== 'default' ? { exact: deviceId } : undefined,
           echoCancellation: false, noiseSuppression: false, autoGainControl: false, latency: 0,
+          channelCount: inputRef.current.stereo ? 2 : 1,
         },
       });
       inputStreamRef.current = stream;
       const source   = ctx.createMediaStreamSource(stream);
       inputSourceRef.current = source;
-      const gainNode = ctx.createGain();
-      gainNode.gain.value = gain / 100;
-      inputGainRef.current = gainNode;
-      source.connect(gainNode);
+      const chain = createInputChain(ctx, { ...inputRef.current, gain });
+      inputChainRef.current = chain;
+      source.connect(chain.input);
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 512; analyser.smoothingTimeConstant = 0.6;
       inputAnalyserRef.current = analyser;
-      gainNode.connect(analyser);
-      if (monitor) gainNode.connect(engine.masterGain);
+      chain.output.connect(analyser);
+      if (monitor) chain.output.connect(engine.masterGain);
       const buf = new Float32Array(analyser.fftSize);
       const tick = () => {
         analyser.getFloatTimeDomainData(buf);
@@ -556,20 +570,50 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
 
   const setInputGain = useCallback((v) => {
     setInputGainState(v);
-    if (inputGainRef.current) inputGainRef.current.gain.value = v / 100;
+    inputChainRef.current?.update({ ...inputRef.current, gain: v });
   }, []);
 
   const setIsMonitoring = useCallback((mon) => {
     setIsMonitoringState(mon); isMonRef.current = mon;
-    if (!inputGainRef.current) return;
-    if (mon) { try { inputGainRef.current.connect(engine.masterGain); } catch {} }
-    else      { try { inputGainRef.current.disconnect(engine.masterGain); } catch {} }
+    const out = inputChainRef.current?.output;
+    if (!out) return;
+    if (mon) { try { out.connect(engine.masterGain); } catch {} }
+    else      { try { out.disconnect(engine.masterGain); } catch {} }
   }, []);
 
   const setSelectedDevice = useCallback(async (id) => {
     setSelectedDeviceId(id);
     if (inputActive) await startInput(id, inputGain, isMonRef.current);
   }, [inputActive, inputGain, startInput]);
+
+  const setInputOption = useCallback((key, value) => {
+    const next = { ...inputRef.current, [key]: value };
+    setInputOptions(prev => ({ ...prev, [key]: value }));
+    inputRef.current = next;
+    inputChainRef.current?.update(next);
+    if (key === 'stereo' && inputActive) startInput(devIdRef.current, next.gain, isMonRef.current); // needs the device reopened
+  }, [inputActive, startInput]);
+
+  // ── Samples ──────────────────────────────────────────────────────
+  // While playing, a sample lands on the current bar; otherwise after the last audio on its track.
+  const addSample = useCallback(async (sample, track, rate = 1) => {
+    const beat   = getBeat();
+    const stored = await SampleStore.getBuffer(sample.id);
+    if (!stored?.data) return;
+    const audioBuffer = await engine.ctx.decodeAudioData(stored.data.slice(0));
+    const bar  = meterOf(timeSigRef.current).beats;
+    const last = clipsRef.current.filter(c => c.trackId === track.id && c.type === 'audio')
+      .reduce((end, c) => Math.max(end, c.startBeat + c.durationBeats), 0);
+    dispatchClips({
+      type: 'ADD_CLIP',
+      clip: {
+        id: cuid(), trackId: track.id, type: 'audio', name: sample.name, color: track.color, rate,
+        startBeat: isPlayingRef.current ? Math.floor(beat / bar) * bar : Math.ceil((last - 1e-6) / bar) * bar,
+        durationBeats: (audioBuffer.duration / rate) * (bpmRef.current / 60),
+        audioBuffer, waveformData: Recorder.peaks(audioBuffer),
+      },
+    });
+  }, [getBeat]);
 
   const getSystemLatency = useCallback(() => engine.baseLatencyMs, []);
 
@@ -746,6 +790,7 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
 
   const getTrackSettings  = useCallback((trackId) => engine.getBus(trackId)?.getSettings() ?? { eq: { low: 0, mid: 0, high: 0 }, inserts: [] }, []);
   const getMasterSettings = useCallback(() => engine.getMasterSettings(), []);
+  const setMasterVolume   = useCallback((v) => { setMasterVolumeState(v); engine.setMasterVolume(v); }, []);
 
   // Everything that shapes the sound outside the tracks and clips: effects, EQ, plugins,
   // mastering and the feel of the beat. Saved with the project and given to the WAV export.
@@ -755,7 +800,9 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
       plugins: (pluginsRef.current[t.id] ?? []).map(({ pluginId, params }) => ({ pluginId, params })),
     }])),
     master: getMasterSettings(),
-    feel: { swing: swingRef.current, trackSwings: trackSwingsRef.current, groove: grooveRef.current },
+    feel: { swing: swingRef.current, trackSwings: trackSwingsRef.current, groove: grooveRef.current, timeSig: timeSigRef.current },
+    sidechain: sidechainRef.current,
+    modSlots:  modSlotsRef.current,
   }), [getTrackSettings, getMasterSettings]);
 
   // What is switched on right now and heard, but is not part of a saved project.
@@ -774,9 +821,9 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
       automationLanes: autoLanes,
       synthParams,
       steps: sequencerSteps, stepProbs, stepVels,
-      mix: captureMix(),
+      mix: captureMix(), warpMarkers,
     });
-  }, [projectName, bpm, tracks, clips, autoLanes, synthParams, sequencerSteps, stepProbs, stepVels, captureMix]);
+  }, [projectName, bpm, tracks, clips, autoLanes, synthParams, sequencerSteps, stepProbs, stepVels, captureMix, warpMarkers]);
 
   // ── Warp markers ─────────────────────────────────────────────────
   const addWarpMarker = useCallback((clipId, marker) => {
@@ -886,7 +933,8 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
   useEffect(() => {
     let rafId;
     const tick = () => {
-      applyModSlots(modSlotsRef.current, engine._ctx?.currentTime ?? 0, engine);
+      applyModSlots(modSlotsRef.current, engine._ctx?.currentTime ?? 0, engine,
+        id => (isPlayingRef.current ? velocityAt(clipsRef.current, id, engine.getCurrentBeat() % loopBeatsRef.current) : 0));
       rafId = requestAnimationFrame(tick);
     };
     rafId = requestAnimationFrame(tick);
@@ -931,6 +979,10 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
     });
     setPluginInstances(plugins);
     engine.applyMasterSettings(mix.master);
+    setMasterVolumeState(mix.master?.volume ?? 100);
+    setTimeSig(mix.feel?.timeSig ?? '4/4');
+    setSidechainMap(mix.sidechain ?? {});
+    setModSlotsState(mix.modSlots ?? []);
     setSwing(mix.feel?.swing ?? 0);
     setTrackSwings(mix.feel?.trackSwings ?? {});
     setGrooveTemplate(mix.feel?.groove ?? 'straight');
@@ -971,7 +1023,9 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
     // Mod Matrix
     modSlots, setModSlots: setModSlotsState,
     // Transport
-    isPlaying, setIsPlaying, isRecording, currentBeat,
+    isPlaying, setIsPlaying, isRecording, currentBeat, getBeat,
+    isLooping, setIsLooping, isMetronome, setIsMetronome, timeSig, setTimeSig,
+    masterVolume, setMasterVolume,
     armedTracks, armTrack, getLiveWaveform,
     // Sequencer
     sequencerSteps, setSequencerSteps: setSequencerStepsTracked,
@@ -1015,7 +1069,7 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
     // Input
     inputDevices, selectedDeviceId, setSelectedDevice,
     isMonitoring, setIsMonitoring,
-    inputGain, setInputGain,
+    inputGain, setInputGain, inputOptions, setInputOption, addSample,
     latencyCompensation, setLatencyCompensation,
     inputLevel, inputActive,
     loadInputDevices, startInput, stopInput,

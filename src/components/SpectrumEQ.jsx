@@ -308,15 +308,23 @@ function BandList({ bands, onBandChange }) {
 // ── Main component ────────────────────────────────────────────────────────────
 
 export default function SpectrumEQ({ compact = false }) {
-  const [bands, setBands]     = useState(DEFAULT_BANDS);
+  // Read from the engine, so the curve is still right after the tab was closed or a project opened.
+  const [bands, setBands]     = useState(() => {
+    const saved = engine.getMasterSettings()?.eq;
+    return DEFAULT_BANDS.map(b => ({ ...b, ...saved?.[b.id] }));
+  });
   const [show,  setShow]      = useState(true);
   const curveDBs = computeCombinedDB(bands);
 
   const handleBandChange = useCallback((id, updates) => {
     setBands(prev => prev.map(b => b.id === id ? { ...b, ...updates } : b));
+    engine.setMasterEQ(id, updates);
   }, []);
 
-  const resetAll = () => setBands(DEFAULT_BANDS.map(b => ({ ...b, gain: 0 })));
+  const resetAll = () => {
+    setBands(DEFAULT_BANDS);
+    DEFAULT_BANDS.forEach(b => engine.setMasterEQ(b.id, { freq: b.freq, gain: 0 }));
+  };
 
   return (
     <div style={{ background: 'var(--bg-void)', borderBottom: '1px solid var(--border-faint)', flexShrink: 0 }}>

@@ -234,7 +234,7 @@ function SampleRow({ sample, tracks, playing, progress, onPreview, onStop, onDel
           ) : (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
               {tracks.map(t => (
-                <button key={t.id} onClick={() => { onAdd(sample, t); setShowAdd(false); }}
+                <button key={t.id} onClick={() => { onAdd(sample, t, rate); setShowAdd(false); }}
                   style={{ padding: '3px 9px', borderRadius: 2, cursor: 'pointer', border: `1px solid ${t.color}44`, background: t.color + '18', color: t.color, fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))' }}>
                   {t.name}
                 </button>

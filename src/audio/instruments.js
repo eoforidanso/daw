@@ -125,19 +125,26 @@ export const trackInstrument = (track, clip) =>
   track?.voice ?? (clip?.program !== undefined ? instrumentForProgram(clip.program) : SYNTH);
 
 // The synth's knobs, in the same recipe form as everything else.
+// These defaults are the levels it had before the knobs worked. The LFO is off until it has a target.
+export const SYNTH_DEFAULTS = { osc1Oct: 0, osc2Oct: 0, osc1Level: 100, osc2Level: 35, lfoShape: 'sine', lfoTarget: null };
 const WAVES = ['sawtooth', 'sine', 'square', 'triangle'];
 function synthRecipe({
   osc1Type, osc2Type = 'sine', osc1Detune = 0, osc2Detune = 7, filterType = 'lowpass',
   filterCutoff = 2000, filterRes = 20, attack = 10, decay = 20, sustain = 70, release = 30,
+  lfoRate = 50, lfoDepth = 30, ...rest
 } = {}) {
+  const { osc1Oct, osc2Oct, osc1Level, osc2Level, lfoTarget, lfoShape } = { ...SYNTH_DEFAULTS, ...rest };
   return {
     level: Math.max(0.001, sustain / 250),
     oscs: [
-      { type: WAVES.includes(osc1Type) ? osc1Type : 'sawtooth', detune: osc1Detune },
-      { type: WAVES.includes(osc2Type) ? osc2Type : 'sine', detune: osc2Detune, gain: 0.35 },
+      { type: WAVES.includes(osc1Type) ? osc1Type : 'sawtooth', detune: osc1Detune, ratio: 2 ** osc1Oct, gain: osc1Level / 100 },
+      { type: WAVES.includes(osc2Type) ? osc2Type : 'sine', detune: osc2Detune, ratio: 2 ** osc2Oct, gain: osc2Level / 100 },
     ],
     env: { a: Math.max(0.003, attack / 5000), d: Math.max(0.003, decay / 5000), s: 0.7, r: Math.max(0.02, release / 2000) },
     filter: { type: filterType, base: Math.max(80, filterCutoff), track: 0, q: Math.max(0.01, filterRes / 10) },
+    lfo: lfoTarget && lfoDepth > 0
+      ? { target: lfoTarget, type: WAVES.includes(lfoShape) ? lfoShape : 'sine', rate: 0.1 * 200 ** (lfoRate / 100), depth: lfoDepth / 100 }
+      : null,
   };
 }
 
@@ -189,7 +196,7 @@ export function playVoice(ctx, dest, { instrument, pitch, time, duration, level 
   const top  = ctx.sampleRate / 2 - 100;
   if (!(freq > 8 && freq < top)) return null;
 
-  const { oscs, fm = [], env, filter, noise, vib, level: base } = RECIPES[instrument] ?? synthRecipe(synthParams);
+  const { oscs, fm = [], env, filter, noise, vib, lfo, level: base } = RECIPES[instrument] ?? synthRecipe(synthParams);
   const { a, s, r } = env;
   const d    = s < 0.3 ? env.d * Math.min(3, Math.pow(2, (60 - pitch) / 24)) : env.d;
   const off  = time + Math.max(0.03, duration);
@@ -205,6 +212,11 @@ export function playVoice(ctx, dest, { instrument, pitch, time, duration, level 
   amp.gain.setTargetAtTime(0, off, r / 4);
 
   let into = amp;
+  let cutoff = null, tremolo = null;
+  if (lfo?.target === 'amp') {
+    into = gainNode(ctx, 1 - lfo.depth / 2, amp);
+    tremolo = into.gain;
+  }
   if (filter) {
     const lp = ctx.createBiquadFilter();
     lp.type = filter.type ?? 'lowpass';
@@ -215,8 +227,9 @@ export function playVoice(ctx, dest, { instrument, pitch, time, duration, level 
       lp.frequency.setValueAtTime(Math.min(18000, top, open * (1 + filter.env)), time);
       lp.frequency.setTargetAtTime(open, time, filter.decay / 3);
     }
-    lp.connect(amp);
+    lp.connect(into);
     into = lp;
+    cutoff = lp.detune;
   }
 
   const sources = [];
@@ -241,6 +254,23 @@ export function playVoice(ctx, dest, { instrument, pitch, time, duration, level 
     depth.gain.setTargetAtTime(0, time, decay / 3);
     mod.connect(depth);
     play(mod);
+  }
+
+  if (lfo) {
+    // Filter up to two octaves each way, pitch up to one, volume down to silence.
+    const [targets, amount] = {
+      filter: [[cutoff], lfo.depth * 2400],
+      pitch:  [pitched.map(o => o.detune), lfo.depth ** 2 * 1200],
+      amp:    [[tremolo], lfo.depth / 2],
+    }[lfo.target];
+    const osc = ctx.createOscillator();
+    osc.type = lfo.type;
+    osc.frequency.value = lfo.rate;
+    const depth = ctx.createGain();
+    depth.gain.value = amount;
+    osc.connect(depth);
+    targets.forEach(t => depth.connect(t));
+    play(osc);
   }
 
   if (vib && duration > 0.25) {
@@ -288,6 +318,7 @@ const KIT = {
   HAND:      { tone: [1.25, 1, 0.03, 0.6, 0.2], noise: ['bandpass', 1800, 0.8, 0.14, 0.02] },
   BLOCK:     { tone: [1.05, 1, 0.01, 0.5, 0.06] },
   SCRAPE:    { noise: ['bandpass', 3500, 2, 0.35, 0.05], repeat: [0, 0.03, 0.06, 0.09] },
+  CLICK:     { tone: [1, 1, 0.01, 1, 0.04] }, // metronome
   TRIANGLE:  { tone: [1, 1, 0.01, 0.2, 0.7] },
 };
 

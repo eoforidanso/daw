@@ -48,11 +48,19 @@ describe('MIDIImport', () => {
     expect(shape(song.clips[0])).toEqual([[60, 0, 1, 100], [67, 0, 2, 100], [60, 1, 1, 90]]);
   });
 
+  it('keeps the time signature of the song', () => {
+    const inMeter = (...meters) => MIDIImport.parse(file(0, [...meters.flatMap(([n, d]) => [0, 0xff, 0x58, 4, n, d, 24, 8]), 0, 0x90, 60, 100, 96, 0x80, 60, 0, ...END]));
+    expect(inMeter([6, 3]).mix.feel.timeSig).toBe('6/8');
+    expect(inMeter([6, 3]).warnings).toEqual([]);
+    expect(inMeter([3, 2]).clips[0].durationBeats).toBe(3);
+    expect(inMeter([7, 3]).warnings.join()).toMatch(/7\/8.*drawn in 4\/4/);
+  });
+
   it('says what it could not keep', () => {
     const { bpm, warnings } = MIDIImport.parse(file(0, [
       ...tempo(0, 120), 0, 0xff, 0x58, 4, 6, 3, 24, 8, 0, 0x90, 60, 100, 96, 0x80, 60, 0, ...tempo(0, 90), 0, 0xe0, 0, 80, ...END]));
     expect(bpm).toBe(120);
-    expect(warnings.join(' ')).toMatch(/tempo changes.*120 BPM.*6\/8.*Pitch bends/);
+    expect(warnings.join(' ')).toMatch(/tempo changes.*120 BPM.*Pitch bends/);
   });
 
   it('keeps what it can of a cut-off file, and says so', () => {

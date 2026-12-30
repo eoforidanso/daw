@@ -54,7 +54,7 @@ function VelocityBar({ note, onChange }) {
 
 const NO_NOTES = [];
 
-export default function PianoRoll({ clipId, clips = [], onClipChange, notes = NO_NOTES, beats = MIN_BEATS, onAddNote, onRemoveNote, onUpdateNote, onNotePlay }) {
+export default function PianoRoll({ clipId, clips = [], onClipChange, notes = NO_NOTES, beats = MIN_BEATS, barBeats = 4, onAddNote, onRemoveNote, onUpdateNote, onNotePlay }) {
   // Always a full piano, and further still if the clip has notes beyond it.
   const { lowest, highest, totalBeats } = useMemo(() => {
     let low = LOW_KEY, high = HIGH_KEY, end = Math.max(MIN_BEATS, beats);
@@ -62,8 +62,8 @@ export default function PianoRoll({ clipId, clips = [], onClipChange, notes = NO
       low = Math.min(low, n.pitch); high = Math.max(high, n.pitch);
       end = Math.max(end, n.startBeat + n.durationBeats);
     }
-    return { lowest: low, highest: high, totalBeats: Math.ceil((end - 1e-6) / 4) * 4 };
-  }, [notes, beats]);
+    return { lowest: low, highest: high, totalBeats: Math.ceil((end - 1e-6) / barBeats) * barBeats };
+  }, [notes, beats, barBeats]);
   const pitchToY = (pitch) => (highest - pitch) * NOTE_H;
   const yToPitch = (y) => Math.max(lowest, Math.min(highest, highest - Math.floor(y / NOTE_H)));
 
@@ -249,8 +249,8 @@ export default function PianoRoll({ clipId, clips = [], onClipChange, notes = NO
       >
         {/* Ruler */}
         <div className="pr-ruler" style={{ width: gridWidth }}>
-          {Array.from({ length: totalBeats / 4 }, (_, i) => (
-            <div key={i} className="pr-bar-mark" style={{ width: PX_PER_BEAT * 4 }}>
+          {Array.from({ length: totalBeats / barBeats }, (_, i) => (
+            <div key={i} className="pr-bar-mark" style={{ width: PX_PER_BEAT * barBeats }}>
               <span>Bar {i + 1}</span>
             </div>
           ))}

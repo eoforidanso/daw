@@ -80,7 +80,6 @@ function ParamSlider({ label, min, max, step = 0.01, value, onChange, unit = '',
 
 export default function LFODesigner({ tracks = [], autoLanes = [], onAddAutoLane, onAddAutoPoint }) {
   const [shape,   setShape]   = useState('SINE');
-  const [rate,    setRate]    = useState(1.0);   // Hz (cosmetic — affects how cycles maps to time)
   const [depth,   setDepth]   = useState(80);    // 0–100 %
   const [cycles,  setCycles]  = useState(2);     // 1–8
   const [offset,  setOffset]  = useState(0);     // 0–100 %
@@ -286,14 +285,6 @@ export default function LFODesigner({ tracks = [], autoLanes = [], onAddAutoLane
 
       {/* Sliders */}
       <div style={s.sliders}>
-        <ParamSlider
-          label="RATE"
-          min={0.1} max={8} step={0.1}
-          value={rate}
-          onChange={setRate}
-          unit=" Hz"
-          color="var(--accent-cyan)"
-        />
         <ParamSlider
           label="DEPTH"
           min={0} max={100} step={1}

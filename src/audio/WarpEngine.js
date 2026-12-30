@@ -4,49 +4,39 @@
 // Between markers, linear interpolation of playback rate is applied.
 
 let _wid = 1;
-export const mkWarpId = () => `w${_wid++}`;
+const SESSION = Date.now().toString(36); // saved markers keep their ids
+export const mkWarpId = () => `w${SESSION}_${_wid++}`;
 
 export const WarpEngine = {
   // Compute playback position and local rate for a clip at a given project beat.
   // markers must be sorted by beatTime.
-  getPlayback(markers, clipStartBeat, beatTime, bpm) {
-    const sorted   = [...markers].sort((a, b) => a.beatTime - b.beatTime);
-    const beatInClip = beatTime - clipStartBeat;
+  // `beatTime` counts from the start of the clip; `natural` is the clip's own speed.
+  getPlayback(markers, beatTime, bpm, natural = 1) {
+    const sorted     = [...(markers ?? [])].sort((a, b) => a.beatTime - b.beatTime);
     const secPerBeat = 60 / bpm;
-
-    if (!sorted.length) {
-      // No warp markers: play back at natural rate
-      return { audioTime: beatInClip * secPerBeat, playbackRate: 1 };
-    }
-
-    // Before first marker
-    if (beatInClip <= sorted[0].beatTime) {
-      const rate = sorted[0].beatTime > 0
-        ? sorted[0].audioTime / (sorted[0].beatTime * secPerBeat)
-        : 1;
-      return { audioTime: sorted[0].audioTime - (sorted[0].beatTime - beatInClip) * secPerBeat * rate, playbackRate: rate };
-    }
-
-    // After last marker
-    const last = sorted[sorted.length - 1];
-    if (beatInClip >= last.beatTime) {
-      return { audioTime: last.audioTime + (beatInClip - last.beatTime) * secPerBeat, playbackRate: 1 };
-    }
-
-    // Between two markers: linear interpolation
-    for (let i = 0; i < sorted.length - 1; i++) {
-      const a = sorted[i], b = sorted[i + 1];
-      if (beatInClip >= a.beatTime && beatInClip < b.beatTime) {
-        const beatSpan  = (b.beatTime - a.beatTime) * secPerBeat;
-        const audioSpan = b.audioTime - a.audioTime;
-        const rate      = beatSpan > 0 ? audioSpan / beatSpan : 1;
-        const t         = (beatInClip - a.beatTime) / (b.beatTime - a.beatTime);
-        const audioTime = a.audioTime + t * audioSpan;
-        return { audioTime, playbackRate: rate };
+    const speed = (audioSpan, beatSpan) =>
+      (beatSpan > 0 ? Math.max(0.05, Math.min(16, audioSpan / (beatSpan * secPerBeat))) : natural);
+    let from = { audioTime: 0, beatTime: 0 };
+    for (const to of sorted) {
+      if (beatTime < to.beatTime) {
+        const rate = speed(to.audioTime - from.audioTime, to.beatTime - from.beatTime);
+        return { audioTime: from.audioTime + (beatTime - from.beatTime) * secPerBeat * rate, playbackRate: rate };
       }
+      from = to;
     }
+    return { audioTime: from.audioTime + (beatTime - from.beatTime) * secPerBeat * natural, playbackRate: natural };
+  },
 
-    return { audioTime: beatInClip * secPerBeat, playbackRate: 1 };
+  // Sets a source to follow the markers. Returns how long the clip then lasts, in seconds.
+  apply(src, markers, time, bpm, natural = 1) {
+    const at = (beat) => this.getPlayback(markers, beat, bpm, natural);
+    src.playbackRate.value = at(0).playbackRate;
+    let last = 0;
+    for (const { beatTime } of markers ?? []) {
+      if (beatTime > 0) src.playbackRate.setValueAtTime(at(beatTime).playbackRate, time + beatTime * 60 / bpm);
+      last = Math.max(last, beatTime);
+    }
+    return last * 60 / bpm + Math.max(0, src.buffer.duration - at(last).audioTime) / natural;
   },
 
   // Auto-detect transients in an AudioBuffer and create warp markers at each transient
@@ -66,7 +56,7 @@ export const WarpEngine = {
       if (flux > threshold && i > hopSize * 3) {
         const audioTime = i / sr;
         const beatTime  = (audioTime / (60 / bpm));
-        markers.push({ id: mkWarpId(), audioTime, beatTime, beatTime });
+        markers.push({ id: mkWarpId(), audioTime, beatTime });
         i += hopSize * 4; // Skip ahead to avoid dense detections
       }
       prevRMS = rms;

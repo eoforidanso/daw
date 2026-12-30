@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import { meterOf, TIME_SIGNATURES } from '../audio/notes.js';
 
 const LogoMark = () => (
   <svg width="22" height="22" viewBox="0 0 22 22">
@@ -12,14 +13,12 @@ const Icon = ({ d, w = 11, h = 11 }) => (
   <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`}><path d={d} fill="currentColor"/></svg>
 );
 
-export default function TransportBar({ isPlaying, onPlayToggle, isRecording, bpm, onBpmChange, onProjectOpen, onVersionOpen, onTutorialOpen, onExportOpen, onStemExport, projectName, lastSaved, autoRecording, onAutoRecordToggle, highVis, onHighVisToggle }) {
-  const [isLooping, setIsLooping] = useState(true);
-  const [isMetronome, setIsMetronome] = useState(false);
-  const [masterVol, setMasterVol] = useState(75);
-  const [bar, setBar] = useState(1);
+export default function TransportBar({ isPlaying, onPlayToggle, isRecording, bpm, onBpmChange, onProjectOpen, onVersionOpen, onTutorialOpen, onExportOpen, onStemExport, projectName, lastSaved, autoRecording, onAutoRecordToggle, highVis, onHighVisToggle,
+  isLooping = true, onLoopToggle, isMetronome = false, onMetronomeToggle, timeSig = '4/4', onTimeSigChange,
+  masterVolume = 100, onMasterVolumeChange, getBeat }) {
+  const [beat, setBeat] = useState(0);
   const [savedFlash, setSavedFlash] = useState(false);
   const bpmDrag   = useRef({ on: false, startY: 0, startBpm: bpm });
-  const tickRef   = useRef(null);
   const prevSaved = useRef(null);
 
   useEffect(() => {
@@ -31,14 +30,11 @@ export default function TransportBar({ isPlaying, onPlayToggle, isRecording, bpm
   }, [lastSaved]);
 
   useEffect(() => {
-    if (isPlaying) {
-      tickRef.current = setInterval(() => setBar(b => b + 1), (60000 / bpm) * 4);
-    } else {
-      clearInterval(tickRef.current);
-      setBar(1);
-    }
-    return () => clearInterval(tickRef.current);
-  }, [isPlaying, bpm]);
+    setBeat(0);
+    if (!isPlaying || !getBeat) return;
+    const id = setInterval(() => setBeat(Math.floor(getBeat() * 4) / 4), 40);
+    return () => clearInterval(id);
+  }, [isPlaying, getBeat]);
 
   const handleBpmDown = (e) => {
     e.preventDefault();
@@ -63,8 +59,11 @@ export default function TransportBar({ isPlaying, onPlayToggle, isRecording, bpm
     document.addEventListener('touchend', up);
   };
 
-  const beats = Math.ceil(bar % 4) || 4;
-  const bars = Math.ceil(bar / 4);
+  // bar : beat : sixteenth, counting eighths as beats in 6/8
+  const { beats: perBar, click } = meterOf(timeSig);
+  const bars  = Math.floor(beat / perBar) + 1;
+  const beats = Math.floor((beat % perBar) / click) + 1;
+  const sixteenth = Math.floor((beat % click) * 4) + 1;
 
   return (
     <div className="transport-bar">
@@ -79,7 +78,7 @@ export default function TransportBar({ isPlaying, onPlayToggle, isRecording, bpm
       <div className="transport-divider"/>
 
       <div className="transport-controls">
-        <button className="transport-btn" onClick={() => { if (isPlaying) onPlayToggle(); setBar(1); }} title="Stop">
+        <button className="transport-btn" onClick={() => { if (isPlaying) onPlayToggle(); }} title="Stop">
           <Icon d="M1 1h9v9H1z" />
         </button>
         <button className={`transport-btn play-btn ${isPlaying ? 'active' : ''}`} onClick={onPlayToggle} title={isPlaying ? 'Pause' : 'Play'}>
@@ -96,8 +95,8 @@ export default function TransportBar({ isPlaying, onPlayToggle, isRecording, bpm
           title="Automation Record — records knob/fader moves as automation while playing"
           style={{ fontSize: 'calc(6px * var(--font-scale, 1))', fontFamily: 'var(--font-mono)', letterSpacing: '0.05em', color: autoRecording ? '#ff6bcc' : undefined, border: autoRecording ? '1px solid #ff6bcc' : undefined, background: autoRecording ? 'rgba(255,107,204,0.15)' : undefined }}
         >A·REC</button>
-        <button className={`transport-btn ${isLooping ? 'active' : ''}`} onClick={() => setIsLooping(l => !l)} title="Loop" style={{ fontSize: 'calc(14px * var(--font-scale, 1))' }}>↺</button>
-        <button className={`transport-btn ${isMetronome ? 'active' : ''}`} onClick={() => setIsMetronome(m => !m)} title="Metronome" style={{ fontSize: 'calc(12px * var(--font-scale, 1))' }}>♩</button>
+        <button className={`transport-btn ${isLooping ? 'active' : ''}`} onClick={onLoopToggle} title={isLooping ? 'Loop is on: the song repeats' : 'Loop is off: playback stops at the end of the song'} aria-pressed={isLooping} style={{ fontSize: 'calc(14px * var(--font-scale, 1))' }}>↺</button>
+        <button className={`transport-btn ${isMetronome ? 'active' : ''}`} onClick={onMetronomeToggle} title="Metronome (not included in exports)" aria-pressed={isMetronome} style={{ fontSize: 'calc(12px * var(--font-scale, 1))' }}>♩</button>
       </div>
 
       <div className="transport-divider"/>
@@ -116,14 +115,15 @@ export default function TransportBar({ isPlaying, onPlayToggle, isRecording, bpm
       <div className="transport-divider"/>
 
       <div className="time-display">
-        {String(bars).padStart(3, '0')}<span style={{ color: 'var(--text-muted)' }}> : </span>{beats}<span style={{ color: 'var(--text-muted)' }}> : 00</span>
+        {String(bars).padStart(3, '0')}<span style={{ color: 'var(--text-muted)' }}> : </span>{beats}<span style={{ color: 'var(--text-muted)' }}> : {sixteenth}</span>
       </div>
 
       <div className="transport-divider"/>
 
       <div style={{ display: 'flex', gap: 4 }}>
-        {['4/4','3/4','6/8'].map(ts => (
-          <button key={ts} className="time-sig" style={{ fontSize: 'calc(9px * var(--font-scale, 1))' }}>{ts}</button>
+        {TIME_SIGNATURES.map(ts => (
+          <button key={ts} className="time-sig" onClick={() => onTimeSigChange?.(ts)} aria-pressed={timeSig === ts} title={`${ts} time`}
+            style={{ fontSize: 'calc(9px * var(--font-scale, 1))', ...(timeSig === ts ? { color: 'var(--accent-cyan)', borderColor: 'var(--accent-cyan)' } : {}) }}>{ts}</button>
         ))}
       </div>
 
@@ -205,12 +205,12 @@ export default function TransportBar({ isPlaying, onPlayToggle, isRecording, bpm
 
         <div className="master-vol-section">
           <span className="master-vol-label">MASTER</span>
-          <input type="range" min="0" max="100" value={masterVol} onChange={e => setMasterVol(+e.target.value)}
+          <input type="range" min="0" max="100" value={masterVolume} onChange={e => onMasterVolumeChange?.(+e.target.value)}
+            aria-label="Master volume" title="Master volume (also applies to the exported WAV)"
             className="master-vol-slider"
-            style={{ background: `linear-gradient(to right, var(--accent-cyan) ${masterVol}%, var(--bg-section) ${masterVol}%)` }}
+            style={{ background: `linear-gradient(to right, var(--accent-cyan) ${masterVolume}%, var(--bg-section) ${masterVolume}%)` }}
           />
         </div>
-        <div className="cpu-display">CPU 12%</div>
 
         <button
           onClick={onHighVisToggle}

@@ -32,17 +32,21 @@ export class TrackBus {
     this.panner = ctx.createStereoPanner();
     this.panner.pan.value = pan / 100;
 
+    // ── Ducking (see setSidechain) ──────────────────────
+    this.duck = ctx.createGain();
+
     // ── Post-fader analyser (reads signal after fader) ──
     this.analyser = ctx.createAnalyser();
     this.analyser.fftSize = 512;
     this.analyser.smoothingTimeConstant = 0.6;
 
     // ── Chain ───────────────────────────────────────────
-    // input → eqLow → eqMid → eqHigh → [inserts] → fader → panner → analyser → master
+    // input → eqLow → eqMid → eqHigh → [inserts] → fader → panner → duck → analyser → master
     this.eqLow.connect(this.eqMid);
     this.eqMid.connect(this.eqHigh);
     this.fader.connect(this.panner);
-    this.panner.connect(this.analyser);
+    this.panner.connect(this.duck);
+    this.duck.connect(this.analyser);
     this.analyser.connect(masterInput);
 
     // Insert effect slots (null = bypassed) — 8 slots: REV DLY DIST CHO PHA FLG BIT TAPE
@@ -82,6 +86,25 @@ export class TrackBus {
     if (!node) return;
     this._eq[band] = gainDb;
     node.gain.linearRampToValueAtTime(gainDb, this.ctx.currentTime + 0.02);
+  }
+
+  // Turns this track down whenever `source`, another track's bus, makes a sound. It listens
+  // before the source's own ducking, so two tracks may duck each other.
+  setSidechain(source) {
+    if (this._key) {
+      try { this._key.from.disconnect(this._key.level); } catch { /* the source is gone */ }
+      this._key.level.disconnect(); this._key.smooth.disconnect();
+      this._key = null;
+    }
+    if (!source || source === this) return;
+    const level = this.ctx.createWaveShaper(); // loudness → how far to turn down
+    level.curve = Float32Array.from({ length: 1025 }, (_, i) => -Math.min(0.85, Math.abs(i / 512 - 1) * 4));
+    const smooth = this.ctx.createBiquadFilter();
+    smooth.type = 'lowpass'; smooth.frequency.value = 10; smooth.Q.value = -6; // Q this low never overshoots
+    source.panner.connect(level);
+    level.connect(smooth);
+    smooth.connect(this.duck.gain);
+    this._key = { from: source.panner, level, smooth };
   }
 
   // ── Insert effects + plugin rack chain ─────────────────
@@ -153,9 +176,10 @@ export class TrackBus {
 
   // ── Teardown ─────────────────────────────────────────
   disconnect() {
+    this.setSidechain(null);
     this._inserts.forEach(ins => { if (ins?.destroy) ins.destroy(); });
     this._plugins.forEach(p => { try { p.node.destroy?.(); } catch {} });
-    [this.eqLow, this.eqMid, this.eqHigh, this.fader, this.panner, this.analyser]
+    [this.eqLow, this.eqMid, this.eqHigh, this.fader, this.panner, this.duck, this.analyser]
       .forEach(n => { try { n.disconnect(); } catch {} });
   }
 }

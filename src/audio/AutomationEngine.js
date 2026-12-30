@@ -87,26 +87,28 @@ export function morphAt(lanes, beat) {
   return lane ? interpolate(lane.points, beat) : null;
 }
 
-// Mod matrix: moves faders and effect mixes with an LFO. `time` is in seconds.
-export function applyModSlots(slots, time, engine) {
+// Mod matrix: each slot swings one setting around its middle. `time` is in seconds;
+// `velocityOf(trackId)` gives the last note's velocity on a track, 0–127.
+export function applyModSlots(slots, time, engine, velocityOf) {
   for (const slot of slots) {
     if (!slot.enabled || !slot.destTrackId || slot.depth === 0) continue;
-    const bus = engine.getBus(Number(slot.destTrackId));
+    const trackId = Number(slot.destTrackId);
+    const bus = engine.getBus(trackId);
     if (!bus) continue;
     const phase = (slot.sourceRate ?? 1) * time;
-    const lfo = {
-      LFO_SINE: () => Math.sin(2 * Math.PI * phase),
-      LFO_TRI:  () => 4 * Math.abs((phase % 1) - 0.5) - 1,
-      LFO_SQ:   () => (phase % 1 < 0.5 ? 1 : -1),
-      RANDOM:   () => Math.random() * 2 - 1,
+    const source = {
+      LFO_SINE:   () => Math.sin(2 * Math.PI * phase),
+      LFO_TRI:    () => 4 * Math.abs((phase % 1) - 0.5) - 1,
+      LFO_SQ:     () => (phase % 1 < 0.5 ? 1 : -1),
+      RANDOM:     () => Math.random() * 2 - 1,
+      VELOCITY:   () => (velocityOf?.(trackId) ?? 0) / 127,
+      ENV_FOLLOW: () => bus.getLevel(),
     }[slot.sourceType]?.() ?? 0;
-    const amount = (slot.depth / 100) * lfo;
-    // Faders run 0–100 and pan -100–100.
-    if (slot.destParam === 'volume')   bus.setVolume(Math.max(0, Math.min(100, 80 + amount * 100)));
-    else if (slot.destParam === 'pan') bus.setPan(Math.max(-100, Math.min(100, amount * 100)));
-    else if (/^fx:[01]:mix$/.test(slot.destParam)) {
-      bus.getInsert(Number(slot.destParam.split(':')[1]))?.update('mix', Math.max(0, Math.min(1, 0.5 + amount * 0.5)));
-    }
+    const { min, max } = slot.destParam === 'pan' ? { min: -100, max: 100 } : AUTO_PARAMS[slot.destParam] ?? {};
+    if (min === undefined) continue;
+    // Volume swings around a normal fader position, and over the whole fader.
+    const [middle, reach] = slot.destParam === 'volume' ? [80, 100] : [(min + max) / 2, (max - min) / 2];
+    applyValueToBus(bus, slot.destParam, Math.max(min, Math.min(max, middle + (slot.depth / 100) * source * reach)));
   }
 }
 

@@ -123,7 +123,7 @@ const RNG_CFG = {
   CLAP:     { density: 0.15, bias: [],         boost: 1.0 },
 };
 
-export default function StepSequencer({
+export default function StepSequencer({ stepsPerBar = 16, onTrackUpdate,
   tracks, steps, onStepsChange,
   stepProbs, onProbsChange,
   stepVels,  onVelsChange,
@@ -264,13 +264,13 @@ export default function StepSequencer({
   return (
     <div className="step-sequencer">
       <div className="seq-header">
-        <span className="seq-title">BEAT GRID — 16 STEPS / BAR</span>
+        <span className="seq-title">BEAT GRID — {stepsPerBar} STEPS / BAR</span>
         <span className="seq-title">{isPlaying ? `▶ STEP ${(currentBeat + 1) || 1}` : '■ STOPPED'}</span>
       </div>
 
       <div style={{ display: 'flex', marginLeft: 72, gap: 3, marginBottom: 4 }}>
         {beatLabels.map((l, i) => (
-          <div key={i} style={{ flex: 1, textAlign: 'center', fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: i % 4 === 0 ? 'var(--text-secondary)' : 'var(--text-muted)', borderLeft: i % 4 === 0 ? '1px solid var(--border-subtle)' : 'none', paddingLeft: i % 4 === 0 ? 2 : 0 }}>{l}</div>
+          <div key={i} style={{ flex: 1, opacity: i < stepsPerBar ? 1 : 0.2, textAlign: 'center', fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: i % 4 === 0 ? 'var(--text-secondary)' : 'var(--text-muted)', borderLeft: i % 4 === 0 ? '1px solid var(--border-subtle)' : 'none', paddingLeft: i % 4 === 0 ? 2 : 0 }}>{l}</div>
         ))}
       </div>
 
@@ -283,7 +283,8 @@ export default function StepSequencer({
             <div className="step-seq-track">
               <div className="step-seq-track-info">
                 <span className="step-seq-track-name" style={{ color: track.color }}>{track.name}</span>
-                <input type="range" min="0" max="100" defaultValue={track.volume} className="step-seq-track-vol"
+                <input type="range" min="0" max="100" value={track.volume} className="step-seq-track-vol" aria-label={`${track.name} volume`}
+                  onChange={e => onTrackUpdate?.(track.id, { volume: +e.target.value })}
                   style={{ background: `linear-gradient(to right, ${track.color}88 ${track.volume}%, var(--bg-section) ${track.volume}%)` }}
                 />
                 {showTrackSwing && (() => {
@@ -305,7 +306,8 @@ export default function StepSequencer({
               </div>
               <div className="step-seq-steps">
                 {[0,4,8,12].map((groupStart, gi) => (
-                  <div key={gi} style={{ display: 'flex', gap: 3, flex: 1 }}>
+                  <div key={gi} title={groupStart >= stepsPerBar ? 'Not played in this time signature' : undefined}
+                    style={{ display: 'flex', gap: 3, flex: 1, opacity: groupStart >= stepsPerBar ? 0.2 : 1 }}>
                     {Array.from({ length: 4 }, (_, j) => {
                       const idx = groupStart + j;
                       const on  = trackSteps[idx];

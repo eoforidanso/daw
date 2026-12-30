@@ -159,7 +159,8 @@ function ChannelStrip({ track, onUpdate, getLevel, isPlaying, onEQChange, isMast
       {!isMaster && tracks?.length > 0 && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 3, marginTop: 2 }}>
           <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(5px * var(--font-scale, 1))', color: 'var(--text-muted)', letterSpacing: '0.1em' }}>SC</span>
-          <select value={sidechainSource ?? ''} onChange={e => onSidechainChange?.(track.id, e.target.value || null)}
+          <select value={sidechainSource ?? ''} onChange={e => onSidechainChange?.(track.id, e.target.value ? Number(e.target.value) : null)}
+            title="Sidechain: turns this track down whenever the chosen track plays" aria-label={`${track.name} sidechain`}
             style={{ flex: 1, fontSize: 'calc(6px * var(--font-scale, 1))', fontFamily: 'var(--font-mono)', background: 'var(--bg-element)', color: 'var(--text-secondary)', border: '1px solid var(--border-faint)', borderRadius: 2, padding: '1px 2px' }}>
             <option value="">OFF</option>
             {tracks.filter(t => t.id !== track.id).map(t => (
@@ -187,20 +188,21 @@ function ChannelStrip({ track, onUpdate, getLevel, isPlaying, onEQChange, isMast
       )}
 
       {/* Pan */}
-      <Knob
+      {!isMaster && <Knob
         value={track.pan + 50} min={0} max={100}
-        onChange={v => { if (isMaster) return; onUpdate(track.id, { pan: v - 50 }); onRecordParam?.(track.id, 'pan', v - 50); }}
+        onChange={v => { onUpdate(track.id, { pan: v - 50 }); onRecordParam?.(track.id, 'pan', v - 50); }}
         label="PAN" size={26}
         color={typeof color === 'string' && color.startsWith('var') ? 'var(--accent-cyan)' : color}
         showValue={false}
-      />
+      />}
 
       {/* Fader + VU */}
       <div className="mixer-fader-area">
         <div className="mixer-fader-wrap">
           <input
             type="range" min="0" max="100" value={track.volume}
-            onChange={e => { if (isMaster) return; const v = +e.target.value; onUpdate(track.id, { volume: v }); onRecordParam?.(track.id, 'volume', v); }}
+            aria-label={`${track.name} volume`}
+            onChange={e => { const v = +e.target.value; onUpdate(track.id, { volume: v }); onRecordParam?.(track.id, 'volume', v); }}
             className="mixer-fader"
             style={{
               background: `linear-gradient(to top,
@@ -218,17 +220,17 @@ function ChannelStrip({ track, onUpdate, getLevel, isPlaying, onEQChange, isMast
       </div>
 
       {/* Mute/Solo */}
-      <div className="mixer-channel-btns">
+      {!isMaster && <div className="mixer-channel-btns">
         <button className={`mx-btn mute ${track.mute ? 'on' : ''}`}
-          onClick={() => !isMaster && onUpdate(track.id, { mute: !track.mute })}>M</button>
+          onClick={() => onUpdate(track.id, { mute: !track.mute })}>M</button>
         <button className={`mx-btn solo ${track.solo ? 'on' : ''}`}
-          onClick={() => !isMaster && onUpdate(track.id, { solo: !track.solo })}>S</button>
-      </div>
+          onClick={() => onUpdate(track.id, { solo: !track.solo })}>S</button>
+      </div>}
     </div>
   );
 }
 
-const MASTER = { id: 0, name: 'MASTER', color: 'var(--accent-cyan)', volume: 80, pan: 0, mute: false, solo: false };
+const MASTER = { id: 0, name: 'MASTER', color: 'var(--accent-cyan)', pan: 0, mute: false, solo: false };
 
 // ── Master bus chain controls ─────────────────────────────────────
 function MasterChain({ setMasterComp, getMasterCompReduction, getLUFS, isPlaying, getMasterSettings }) {
@@ -288,7 +290,7 @@ function MasterChain({ setMasterComp, getMasterCompReduction, getLUFS, isPlaying
   );
 }
 
-export default function Mixer({ tracks, onTrackUpdate, isPlaying, getTrackLevel, getMasterLevel, setTrackEQ, clips, bpm, onInsertToggle, onRecordParam, sidechainMap, onSidechainChange, setMasterComp, getMasterCompReduction, getLUFS, getTrackSettings, getMasterSettings }) {
+export default function Mixer({ masterVolume = 100, onMasterVolumeChange, tracks, onTrackUpdate, isPlaying, getTrackLevel, getMasterLevel, setTrackEQ, clips, bpm, onInsertToggle, onRecordParam, sidechainMap, onSidechainChange, setMasterComp, getMasterCompReduction, getLUFS, getTrackSettings, getMasterSettings }) {
   const safeGetLevel = getTrackLevel ?? (() => 0);
   const safeGetMaster = getMasterLevel ?? (() => 0);
   const safeSetEQ = setTrackEQ ?? (() => {});
@@ -325,8 +327,8 @@ export default function Mixer({ tracks, onTrackUpdate, isPlaying, getTrackLevel,
       ))}
       <div style={{ width: 1, background: 'var(--border-default)', margin: '0 4px', flexShrink: 0 }} />
       <ChannelStrip
-        track={MASTER}
-        onUpdate={() => {}}
+        track={{ ...MASTER, volume: masterVolume }}
+        onUpdate={(_, { volume }) => onMasterVolumeChange?.(volume)}
         getLevel={masterGetLevel}
         isPlaying={isPlaying}
         onEQChange={() => {}}

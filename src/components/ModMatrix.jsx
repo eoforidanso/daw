@@ -16,7 +16,7 @@ const SOURCE_TYPES = [
 
 const LFO_TYPES = new Set(['LFO_SINE', 'LFO_TRI', 'LFO_SQ']);
 
-const PARAM_OPTIONS = Object.entries(AUTO_PARAMS).map(([key, def]) => ({
+const PARAM_OPTIONS = Object.entries(AUTO_PARAMS).filter(([key]) => key !== 'morph').map(([key, def]) => ({
   value: key,
   label: def.label,
 }));
@@ -153,8 +153,8 @@ const sliderStyle = {
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 
-export default function ModMatrix({ tracks = [], onModSlotsChange }) {
-  const [slots, setSlots] = useState(initSlots);
+export default function ModMatrix({ tracks = [], modSlots = [], onModSlotsChange }) {
+  const [slots, setSlots] = useState(() => (modSlots.length ? modSlots : initSlots())); // keeps them when the tab is reopened
 
   // Notify parent whenever slots change
   useEffect(() => {
@@ -257,7 +257,7 @@ export default function ModMatrix({ tracks = [], onModSlotsChange }) {
         borderTop: '1px solid var(--border-dim, #1e1e1e)',
         marginTop: 2,
       }}>
-        right-click row to reset slot · depth 0 = no modulation
+        right-click row to reset slot · depth 0 = no modulation · an effect must be on in the MIXER to be moved
       </div>
 
       {/* Inline slider thumb styles */}

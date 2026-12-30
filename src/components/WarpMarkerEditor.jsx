@@ -86,7 +86,7 @@ export function WarpOverlay({ clip, markers = [], onAdd, onUpdate, onDelete, bpm
     const rect  = e.currentTarget.getBoundingClientRect();
     const pct   = (e.clientX - rect.left) / rect.width;
     const beat  = pct * clip.durationBeats;
-    const audio = (beat / bpm) * 60; // approximate audio time
+    const audio = WarpEngine.getPlayback(markers, beat, bpm, clip.rate).audioTime; // a new marker changes nothing until it is moved
     onAdd(clip.id, { id: mkWarpId(), beatTime: beat, audioTime: audio });
   };
 
