@@ -1,10 +1,14 @@
 // What the song plays, and when. The live scheduler asks for the next fraction of a
 // second; the WAV export asks for the whole song. Both get their notes from here.
 import { playDrum, playVoice, drumSound, trackInstrument } from './instruments.js';
-import { noteDuration, noteGain, notePitch, occurrences } from './notes.js';
+import { meterOf, noteDuration, noteGain, notePitch, occurrences } from './notes.js';
+import { morphAt } from './AutomationEngine.js';
+import { WarpEngine } from './WarpEngine.js';
 
 // Beat Grid row → the track whose fader and effects it goes through
 export const STEP_ROWS = [['KICK', 1], ['SNARE', 2], ['HI-HAT', 3], ['CLAP', 4]];
+
+const ignore = () => {};
 
 // Chord semitone intervals above root
 export const CHORD_INTERVALS = {
@@ -51,15 +55,46 @@ export function stepHit(name, idx, { steps, stepProbs, stepVels, feel = {}, morp
   return { offset: swing + groove, velocity: amount > 0 ? Math.round(velA + (velB - velA) * amount / 100) : velA };
 }
 
+/**
+ * Plays the Beat Grid from beat `from` up to `to`. The pattern restarts with every bar,
+ * so in 3/4 and 6/8 only its first 12 steps are used.
+ * @param {object} song  { tracks, steps, stepProbs, stepVels, feel, morph, autoLanes, only? }
+ * @param {object} out   as for playRange, and onStep?(index, time)
+ */
+export function playSteps(song, from, to, { ctx, loop, timeOf, destFor, onVoice = ignore, onStep }) {
+  const { tracks, steps, stepProbs, stepVels, feel, autoLanes = [], only } = song;
+  const perBar = meterOf(feel?.timeSig).beats * 4;
+  for (let s = Math.ceil(from * 4); s < to * 4; s++) {
+    // A drawn morph curve wins over the slider
+    const morph = { ...song.morph, amount: morphAt(autoLanes, (s / 4) % loop) ?? song.morph?.amount ?? 0 };
+    onStep?.(s % perBar, timeOf(s / 4));
+    for (const [name, busId] of STEP_ROWS) {
+      const track = tracks.find(t => t.name === name);
+      if (track ? track.mute : only) continue;
+      const hit = stepHit(name, s % perBar, { steps, stepProbs, stepVels, feel, morph });
+      if (hit) onVoice(playDrum(ctx, destFor(busId), name, timeOf((s + hit.offset) / 4, track), hit.velocity / 100));
+    }
+  }
+}
+
+/** Metronome clicks in beats [from, to), higher on the first beat of each bar. */
+export function playClicks(from, to, { ctx, dest, timeSig, timeOf, onVoice = ignore }) {
+  const { beats, click } = meterOf(timeSig);
+  for (let i = Math.ceil(from / click); i * click < to; i++) {
+    const first = (i * click) % beats === 0;
+    onVoice(playDrum(ctx, dest, 'CLICK', timeOf(i * click), first ? 0.5 : 0.3, first ? 1600 : 1000));
+  }
+}
+
 const ARP_STEPS_PER_BEAT = { '1/4': 1, '1/8': 2, '1/16': 4, '1/32': 8 };
 
 /**
  * Plays every clip and arpeggiator note that starts in beats [from, to).
- * @param {object} song  { clips, tracks, bpm, synthParams, chordMode, arp }
+ * @param {object} song  { clips, tracks, bpm, synthParams, chordMode, arp, warpMarkers }
  * @param {object} out   { ctx, loop, timeOf(beat, track), destFor(trackId), onVoice? }
  */
 export function playRange(song, from, to, { ctx, loop, timeOf, destFor, onVoice }) {
-  const { clips, tracks, bpm, synthParams, chordMode, arp } = song;
+  const { clips, tracks, bpm, synthParams, chordMode, arp, warpMarkers } = song;
   const spb   = 60 / bpm;
   const chord = chordMode?.enabled ? CHORD_INTERVALS[chordMode.type] ?? [0] : [0];
   const keep  = (voice) => { if (voice) onVoice?.(voice); };
@@ -96,8 +131,9 @@ export function playRange(song, from, to, { ctx, loop, timeOf, destFor, onVoice 
         const amp = ctx.createGain();
         src.connect(amp); amp.connect(dest);
         const time = timeOf(beat, track);
+        const length = WarpEngine.apply(src, warpMarkers?.[clip.id], time, bpm, clip.rate);
         src.start(time);
-        keep({ amp, sources: [src], end: time + clip.audioBuffer.duration });
+        keep({ amp, sources: [src], end: time + length });
       }
     }
   }

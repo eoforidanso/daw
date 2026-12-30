@@ -235,12 +235,11 @@ export default function TrackView({
   // clip selection + warp
   selectedClipId, onClipSelect, onClipOpen,
   instrumentLabel, onInstrumentOpen,
-  totalBeats = 32,
+  totalBeats = 32, barBeats = 4, getBeat,
   warpMarkers, onAddWarpMarker, onUpdateWarpMarker, onDeleteWarpMarker,
 }) {
   const rafRef   = useRef(null);
   const phRef    = useRef(null);
-  const startRef = useRef(null);
   const headersRef = useRef(null);
   const lanesRef   = useRef(null);
   // The names and the lanes scroll separately but have to stay level.
@@ -256,18 +255,13 @@ export default function TrackView({
       phRef.current?.style.setProperty('--playhead', '0px');
       return;
     }
-    startRef.current = performance.now();
-    const totalPx   = totalBeats * PX_PER_BEAT;
-    const secPerBeat = 60 / bpm;
-    const animate = (now) => {
-      const elapsed = (now - startRef.current) / 1000;
-      const px = ((elapsed / secPerBeat) * PX_PER_BEAT) % totalPx; // playback loops
-      phRef.current?.style.setProperty('--playhead', `${px}px`);
+    const animate = () => {
+      phRef.current?.style.setProperty('--playhead', `${(getBeat?.() ?? 0) * PX_PER_BEAT}px`);
       rafRef.current = requestAnimationFrame(animate);
     };
     rafRef.current = requestAnimationFrame(animate);
     return () => cancelAnimationFrame(rafRef.current);
-  }, [isPlaying, bpm, totalBeats]);
+  }, [isPlaying, getBeat]);
 
   const laneWidth = totalBeats * PX_PER_BEAT;
 
@@ -306,9 +300,10 @@ export default function TrackView({
                   >R</button>
                   <button
                     className="track-btn"
-                    style={isFrozen ? { color: 'var(--accent-blue)', borderColor: 'var(--accent-blue)' } : {}}
+                    style={isFrozen ? { color: 'var(--accent-blue)', borderColor: 'var(--accent-blue)' } : (clips ?? []).some(c => c.trackId === t.id && c.audioBuffer) ? {} : { opacity: 0.35, cursor: 'not-allowed' }}
                     onClick={() => onFreezeTrack?.(t.id)}
-                    title={isFrozen ? 'Track frozen' : 'Freeze track'}
+                    disabled={!(clips ?? []).some(c => c.trackId === t.id && c.audioBuffer)}
+                    title={isFrozen ? 'Track frozen' : 'Freeze: joins this track’s recorded audio into one clip. Only for tracks with audio on them.'}
                   >❄</button>
                   <input type="range" min="0" max="100" value={t.volume}
                     onChange={e => onTrackUpdate(t.id, { volume: +e.target.value })}
@@ -338,11 +333,11 @@ export default function TrackView({
 
       {/* Arrangement lanes */}
       <div className="track-lanes" ref={lanesRef} style={{ overflowY: 'auto' }} onScroll={() => level(lanesRef, headersRef)}>
-        <div className="lanes-content" ref={phRef} style={{ width: laneWidth }}>
+        <div className="lanes-content" ref={phRef} style={{ width: laneWidth, '--bar-w': `${barBeats * PX_PER_BEAT}px` }}>
           {/* Ruler */}
           <div className="lane-ruler">
-            {Array.from({ length: totalBeats / 4 }, (_, i) => (
-              <div key={i} className="ruler-mark" style={{ width: PX_PER_BEAT * 4 }}>
+            {Array.from({ length: totalBeats / barBeats }, (_, i) => (
+              <div key={i} className="ruler-mark" style={{ width: PX_PER_BEAT * barBeats }}>
                 <span>Bar {i + 1}</span>
               </div>
             ))}

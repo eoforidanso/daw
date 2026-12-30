@@ -49,9 +49,9 @@ class AudioEngine {
     return c;
   }
 
-  setMasterVolume(v) {
-    if (this.masterGain) this.masterGain.gain.value = v / 100;
-  }
+  setMasterVolume(v)          { if (this.ctx) this.master.setVolume(v); }
+  setMasterEQ(id, band)       { if (this.ctx) this.master.setEQ(id, band); }
+  setMixEffects(effects)      { if (this.ctx) this.master.setEffects(effects); }
 
   setMasterComp(settings)     { this.master?.setCompressor(settings); }
   getMasterCompReduction()    { return this.master?.compressor.reduction ?? 0; }
@@ -122,6 +122,15 @@ class AudioEngine {
     this._bpm = bpm;
     this._startBeat = startBeat;
     this._transportStart = this.ctx.currentTime + delaySec;
+  }
+
+  // Carries on from the current beat at the new speed.
+  setTempo(bpm) {
+    if (this._transportStart !== null && this.ctx.currentTime > this._transportStart) {
+      this._startBeat = this.getCurrentBeat();
+      this._transportStart = this.ctx.currentTime;
+    }
+    this._bpm = bpm;
   }
 
   getCurrentBeat() {

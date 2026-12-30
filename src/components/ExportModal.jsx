@@ -1,7 +1,7 @@
 import { useState, useCallback } from 'react';
 import { Bouncer, automationLost } from '../audio/Bouncer.js';
 import { MIDIExport }  from '../audio/MIDIExport.js';
-import { MIN_SONG_BEATS, songBars } from '../audio/notes.js';
+import { MIN_SONG_BARS, songBars } from '../audio/notes.js';
 
 const ACCENT = 'var(--accent-cyan)';
 
@@ -144,8 +144,9 @@ function StemScene({ si, label, tracks, grid, state, bars, sampleRate, projectNa
 
 export default function ExportModal({ onClose, currentState, projectName = 'mix', sceneGrid, sceneLabels, tracks }) {
   // A song longer than a new project's 8 bars is exported whole unless told otherwise.
-  const wholeSong  = songBars(currentState?.clips);
-  const isLong     = wholeSong > MIN_SONG_BEATS / 4;
+  const timeSig    = currentState?.mix?.feel?.timeSig;
+  const wholeSong  = songBars(currentState?.clips, timeSig);
+  const isLong     = wholeSong > MIN_SONG_BARS;
   const barOptions = isLong ? [...new Set([...BAR_OPTIONS, wholeSong])].sort((a, b) => a - b) : BAR_OPTIONS;
   const [bars,   setBars]   = useState(isLong ? wholeSong : 16);
   const [fmt,    setFmt]    = useState('wav-44');
@@ -156,7 +157,7 @@ export default function ExportModal({ onClose, currentState, projectName = 'mix'
   const [tab,    setTab]    = useState('full'); // 'full' | 'stems'
 
   const format   = FORMAT_OPTIONS.find(f => f.id === fmt);
-  const duration = Bouncer.formatDuration(currentState?.bpm ?? 128, bars);
+  const duration = Bouncer.formatDuration(currentState?.bpm ?? 128, bars, timeSig);
   const hasSteps  = Object.values(currentState?.steps ?? {}).some(p => p?.some(Boolean));
   const hasClips  = (currentState?.clips ?? []).some(c => c.type === 'midi' && c.notes?.length);
   const hasScenes = sceneGrid && tracks?.length > 0;

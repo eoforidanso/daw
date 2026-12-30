@@ -3,10 +3,10 @@
 import { TrackBus } from './TrackBus.js';
 import { MasterBus } from './MasterBus.js';
 import { pluginRegistry } from './PluginAPI.js';
-import { applyAutomation, applyClipAutomation, applyModSlots, morphAt } from './AutomationEngine.js';
-import { playDrum } from './instruments.js';
-import { playRange, stepHit, STEP_ROWS } from './sequence.js';
-import { isAudible, songBeats } from './notes.js';
+import { applyAutomation, applyClipAutomation, applyModSlots } from './AutomationEngine.js';
+import { mixEffects } from './effects.js';
+import { playRange, playSteps } from './sequence.js';
+import { isAudible, meterOf, songBeats, velocityAt } from './notes.js';
 
 function writeStr(v, off, str) {
   for (let i = 0; i < str.length; i++) v.setUint8(off + i, str.charCodeAt(i));
@@ -44,6 +44,9 @@ export function encodeWAV(buffer) {
 // ── Rendering ─────────────────────────────────────────────────────────────────
 
 const TAIL_SEC  = 3;     // room for reverb and echoes to die away
+// A browser's compressors take a moment to reach full level, even in silence. Without
+// this run-up, which is cut off again, the first beat of every file was 4 dB too quiet.
+export const LEAD_SEC = 0.5;
 const AHEAD_SEC = 0.15;  // notes are placed this long before they sound
 
 const movesDuringSong = ({ clips = [], autoLanes = [], modSlots = [] }) =>
@@ -64,31 +67,42 @@ export const automationLost = (state) =>
  * @returns {Promise<AudioBuffer>}
  */
 export async function renderSong(state, { numBars = 16, sampleRate = 44100, trackIds, mastering = true, onProgress } = {}) {
-  const { bpm = 128, clips = [], steps = {}, stepProbs, stepVels, synthParams, autoLanes = [], modSlots = [], chordMode, arp, morph, mix = {} } = state;
-  const wanted = (id) => !trackIds || trackIds.includes(id);
+  const { bpm = 128, clips = [], steps = {}, stepProbs, stepVels, synthParams, autoLanes = [], modSlots = [], chordMode, arp, morph, warpMarkers, mix = {} } = state;
+  const timeSig   = mix.feel?.timeSig;
+  const sidechain = mix.sidechain ?? {}; // track → the track that ducks it
+  const heard  = (id) => !trackIds || trackIds.includes(id);
+  // A stem still ducks, so the track behind the ducking plays too, unheard.
+  const wanted = (id) => heard(id) || trackIds.some(t => sidechain[t] === id);
   const tracks = (state.tracks ?? []).map(t => ({ ...t, mute: !wanted(t.id) || !isAudible(t, state.tracks) }));
 
   const spb     = 60 / bpm;
-  const endBeat = numBars * 4;
+  const endBeat = numBars * meterOf(timeSig).beats;
   const endSec  = endBeat * spb;
-  const ctx     = new OfflineAudioContext(2, Math.ceil(sampleRate * (endSec + TAIL_SEC)), sampleRate);
+  const ctx     = new OfflineAudioContext(2, Math.ceil(sampleRate * (LEAD_SEC + endSec + TAIL_SEC)), sampleRate);
 
   const master = new MasterBus(ctx, ctx.destination);
   master.applySettings(mastering ? mix.master : NO_MASTERING);
 
+  if (mastering) master.setEffects(mixEffects(synthParams));
+
   const buses = new Map();
+  const unheard = ctx.createGain();
+  unheard.gain.value = 0;
+  unheard.connect(ctx.destination);
   for (const t of tracks) {
     if (t.mute) continue;
     const { eq, inserts, plugins = [] } = mix.tracks?.[t.id] ?? {};
-    const bus = new TrackBus(ctx, master.input, { volume: t.volume, pan: t.pan, eq, inserts });
+    const bus = new TrackBus(ctx, heard(t.id) ? master.input : unheard, { volume: t.volume, pan: t.pan, eq, inserts });
     plugins.forEach(p => bus.addPlugin(pluginRegistry.instantiate(p.pluginId, ctx, p.params)));
     buses.set(t.id, bus);
   }
+  buses.forEach((bus, id) => bus.setSidechain(buses.get(sidechain[id])));
   const mixer   = { getBus: (id) => buses.get(id) };
   const destFor = (id) => buses.get(id)?.input ?? master.input;
-  const timeOf  = (beat, track) => Math.max(0, beat * spb + (track?.latencyComp ?? 0) / 1000);
-  const loop    = songBeats(clips);
-  const song    = { clips, tracks, bpm, synthParams, chordMode, arp: arp && wanted(arp.trackId) ? arp : null };
+  const timeOf  = (beat, track) => Math.max(0, LEAD_SEC + beat * spb + (track?.latencyComp ?? 0) / 1000);
+  const loop    = songBeats(clips, timeSig);
+  const song    = { clips, tracks, bpm, synthParams, chordMode, warpMarkers, arp: arp && wanted(arp.trackId) ? arp : null };
+  const grid    = { tracks, steps, stepProbs, stepVels, feel: mix.feel, morph, autoLanes, only: trackIds };
 
   // A finished note left plugged in still costs time, and a long song has thousands.
   let ringing = [];
@@ -97,31 +111,19 @@ export async function renderSong(state, { numBars = 16, sampleRate = 44100, trac
     ringing = ringing.filter(v => v.end > now || v.amp.disconnect());
   };
 
-  const placeSteps = (from, to) => {
-    for (let s = Math.ceil(from * 4); s < to * 4; s++) {
-      const morphNow = { ...morph, amount: morphAt(autoLanes, (s / 4) % loop) ?? morph?.amount ?? 0 };
-      for (const [name, busId] of STEP_ROWS) {
-        const track = tracks.find(t => t.name === name);
-        if (track ? track.mute : trackIds) continue;
-        const hit = stepHit(name, s % 16, { steps, stepProbs, stepVels, feel: mix.feel, morph: morphNow });
-        if (hit) onVoice(playDrum(ctx, destFor(busId), name, timeOf((s + hit.offset) / 4, track), hit.velocity / 100));
-      }
-    }
-  };
-
   let placed = 0; // beats
-  const placeUntil = (sec) => {
+  const placeUntil = (sec) => { // seconds into the song, as in moveFaders
     const to = Math.min(endBeat, sec / spb);
     if (to <= placed) return;
     playRange(song, placed, to, { ctx, loop, timeOf, destFor, onVoice });
-    placeSteps(placed, to);
+    playSteps(grid, placed, to, { ctx, loop, timeOf, destFor, onVoice });
     placed = to;
   };
   const moveFaders = (sec) => {
     const beat = (sec / spb) % loop;
     applyAutomation(autoLanes, beat, mixer);
     applyClipAutomation(clips, beat, mixer);
-    applyModSlots(modSlots, sec, mixer);
+    applyModSlots(modSlots, sec, mixer, id => velocityAt(clips, id, beat));
   };
 
   const moving = movesDuringSong(state);
@@ -132,15 +134,16 @@ export async function renderSong(state, { numBars = 16, sampleRate = 44100, trac
     const every     = moving ? 0.025 : 1; // seconds
     const perSecond = Math.round(1 / every);
     const tick = (i) => {
-      const now = i * every;
-      if (moving) moveFaders(now);
+      const now  = i * every;
+      const at   = Math.max(0, now - LEAD_SEC);
+      if (moving) moveFaders(at);
       if (i % perSecond === 0) {
         unplugFinished(now);
-        placeUntil(now + 1 + AHEAD_SEC);
-        onProgress?.(Math.min(80, Math.round((now / endSec) * 80)));
+        placeUntil(at + 1 + AHEAD_SEC);
+        onProgress?.(Math.min(80, Math.round((at / endSec) * 80)));
       }
       const next = now + every;
-      if (next >= endSec) return;
+      if (next >= LEAD_SEC + endSec) return;
       ctx.suspend(next).then(() => {
         try { tick(i + 1); } catch (e) { failure = e; }
         ctx.resume();
@@ -153,7 +156,14 @@ export async function renderSong(state, { numBars = 16, sampleRate = 44100, trac
 
   const buffer = await ctx.startRendering();
   if (failure) throw failure;
-  return buffer;
+  return withoutLead(ctx, buffer);
+}
+
+function withoutLead(ctx, buffer) {
+  const skip = Math.round(LEAD_SEC * buffer.sampleRate);
+  const out  = ctx.createBuffer(buffer.numberOfChannels, Math.max(1, buffer.length - skip), buffer.sampleRate);
+  for (let c = 0; c < buffer.numberOfChannels; c++) out.getChannelData(c).set(buffer.getChannelData(c).subarray(skip));
+  return out;
 }
 
 // Stems keep the track's own sound and level; only the safety limiter stays on.
@@ -177,8 +187,8 @@ export const Bouncer = {
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   },
 
-  formatDuration(bpm, bars) {
-    const s = Math.round((60 / bpm) * 4 * bars);
+  formatDuration(bpm, bars, timeSig) {
+    const s = Math.round((60 / bpm) * meterOf(timeSig).beats * bars);
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   },
 };

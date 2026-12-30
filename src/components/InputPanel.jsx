@@ -49,12 +49,8 @@ export default function InputPanel({
   latencyCompensation, onLatencyChange,
   inputLevel, inputActive,
   onLoadDevices, onStartInput, onStopInput,
-  getSystemLatency,
+  getSystemLatency, inputOptions, onOptionChange,
 }) {
-  const [inputType, setInputType] = useState('MIC');
-  const [phaseInvert, setPhaseInvert] = useState(false);
-  const [hpf, setHpf] = useState(false);
-  const [pad, setPad] = useState(false);
   const [systemLatency, setSystemLatency] = useState(null);
   const [permissionDenied, setPermissionDenied] = useState(false);
 
@@ -117,12 +113,10 @@ export default function InputPanel({
         )}
 
         <div className="input-type-row">
-          {[['MIC','Condenser / Dynamic microphone'],
-            ['INST','Guitar, bass, or line instrument'],
-            ['LINE','Line-level source (keyboard, synth)'],
-            ['STEREO','Stereo input pair']].map(([t, tip]) => (
-            <button key={t} className={`input-type-btn ${inputType === t ? 'on' : ''}`}
-              onClick={() => setInputType(t)} title={tip}>{t}</button>
+          {[['MONO', false, 'One channel: a microphone, guitar or bass'],
+            ['STEREO', true, 'Two channels: a keyboard, or a pair of microphones']].map(([t, stereo, tip]) => (
+            <button key={t} className={`input-type-btn ${inputOptions.stereo === stereo ? 'on' : ''}`}
+              aria-pressed={inputOptions.stereo === stereo} onClick={() => onOptionChange('stereo', stereo)} title={tip}>{t}</button>
           ))}
         </div>
       </div>
@@ -149,13 +143,13 @@ export default function InputPanel({
               CLIP
             </div>
             <div className="input-options-row">
-              {[['Ø', phaseInvert, setPhaseInvert, 'Phase invert'],
-                ['HPF', hpf, setHpf, 'High-pass filter at 80Hz'],
-                ['-10', pad, setPad, '-10dB input pad']
-              ].map(([label, active, set, title]) => (
+              {[['Ø', 'invert', 'Phase invert'],
+                ['HPF', 'hpf', 'High-pass filter at 80Hz'],
+                ['-10', 'pad', '-10dB input pad']
+              ].map(([label, option, title]) => (
                 <button key={label}
-                  className={`input-option-btn ${active ? 'on' : ''}`}
-                  onClick={() => set(a => !a)}
+                  className={`input-option-btn ${inputOptions[option] ? 'on' : ''}`} aria-pressed={inputOptions[option]}
+                  onClick={() => onOptionChange(option, !inputOptions[option])}
                   title={title}
                 >{label}</button>
               ))}
@@ -244,8 +238,8 @@ export default function InputPanel({
         </div>
 
         <div className="latency-hint">
-          Drag BPM in transport or press PLAY — the compensation offset shifts recording
-          timing so clips land on the grid. Negative offset = record early; positive = record late.
+          The offset moves each new recording so it lines up with the song.
+          If a take sounds late, use a negative offset; if early, a positive one.
         </div>
       </div>
 

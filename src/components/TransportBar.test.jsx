@@ -80,4 +80,16 @@ describe('TransportBar recording', () => {
     fireEvent.click(screen.getByTitle('Play'));
     expect(props.onPlayToggle).toHaveBeenCalledTimes(1);
   });
+
+  it('loop, metronome, time signature and master volume all report to the app', () => {
+    const props = setup({ onLoopToggle: vi.fn(), onMetronomeToggle: vi.fn(), onTimeSigChange: vi.fn(), onMasterVolumeChange: vi.fn() });
+    fireEvent.click(screen.getByTitle(/^Loop is on/));
+    fireEvent.click(screen.getByTitle(/^Metronome/));
+    fireEvent.click(screen.getByText('3/4'));
+    fireEvent.change(screen.getByLabelText('Master volume'), { target: { value: '40' } });
+    expect(props.onLoopToggle).toHaveBeenCalled();
+    expect(props.onMetronomeToggle).toHaveBeenCalled();
+    expect(props.onTimeSigChange).toHaveBeenCalledWith('3/4');
+    expect(props.onMasterVolumeChange).toHaveBeenCalledWith(40);
+  });
 });

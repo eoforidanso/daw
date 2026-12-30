@@ -1,5 +1,7 @@
 import { useRef, useEffect } from 'react';
 import Knob from './Knob';
+import { MIX_EFFECTS } from '../audio/effects.js';
+import { SYNTH_DEFAULTS } from '../audio/instruments.js';
 
 function ADSRCanvas({ a, d, s, r }) {
   const ref = useRef(null);
@@ -44,34 +46,40 @@ function ADSRCanvas({ a, d, s, r }) {
   return <canvas ref={ref} width={90} height={40} className="adsr-canvas" />;
 }
 
-export default function SynthPanel({ params, onUpdate, effectsMode }) {
-  if (effectsMode) {
-    return (
-      <div className="effects-panel">
-        {[
-          { name: 'REVERB', keys: ['reverbMix', 'reverbSize'], labels: ['MIX', 'SIZE'], color: 'var(--accent-cyan)' },
-          { name: 'DELAY', keys: ['delayTime', 'delayFeedback', 'delayMix'], labels: ['TIME', 'FEEDBK', 'MIX'], color: 'var(--accent-blue)' },
-          { name: 'DISTORT', keys: ['distortion'], labels: ['DRIVE'], color: 'var(--accent-orange)' },
-          { name: 'CHORUS', keys: ['chorus'], labels: ['DEPTH'], color: 'var(--accent-purple)' },
-        ].map(fx => (
-          <div key={fx.name} className="effect-module">
+const WAVES = [['∿','sine'],['⊓','square'],['∧','sawtooth'],['⌇','triangle']];
+
+function EffectsPanel({ params, onUpdate }) {
+  return (
+    <div className="effects-panel">
+      {MIX_EFFECTS.map(({ id, name, knobs }) => {
+        const on = !!params[`${id}On`];
+        return (
+          <div key={id} className="effect-module" title="Applies to the whole mix">
             <div className="effect-header">
-              <span className="effect-title">{fx.name}</span>
-              <button className="effect-bypass on">ON</button>
+              <span className="effect-title">{name}</span>
+              <button className={`effect-bypass ${on ? 'on' : ''}`} aria-pressed={on} aria-label={`${name} on or off`}
+                onClick={() => onUpdate(`${id}On`, !on)}>{on ? 'ON' : 'OFF'}</button>
             </div>
             <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
-              {fx.keys.map((k, i) => (
-                <Knob key={k} value={params[k]} min={0} max={100}
-                  onChange={v => onUpdate(k, v)} label={fx.labels[i]}
-                  size={34} color={fx.color}
-                />
+              {knobs.map(([key, label]) => (
+                <Knob key={key} value={params[key] ?? 0} min={0} max={100}
+                  onChange={v => onUpdate(key, v)} label={label} size={34} color={EFFECT_COLORS[id]} />
               ))}
             </div>
           </div>
-        ))}
-      </div>
-    );
-  }
+        );
+      })}
+    </div>
+  );
+}
+const EFFECT_COLORS = { reverb: 'var(--accent-cyan)', delay: 'var(--accent-blue)', distortion: 'var(--accent-orange)', chorus: 'var(--accent-purple)' };
+
+export default function SynthPanel({ params: given, onUpdate, effectsMode }) {
+  if (effectsMode) return <EffectsPanel params={given} onUpdate={onUpdate} />;
+
+  const params = { ...SYNTH_DEFAULTS, ...given };
+  // Turning an LFO knob switches it on; pressing its target again switches it off.
+  const updateLfo = (key, value) => onUpdate({ [key]: value, lfoTarget: params.lfoTarget ?? 'filter' });
 
   return (
     <div className="synth-panel">
@@ -79,7 +87,7 @@ export default function SynthPanel({ params, onUpdate, effectsMode }) {
       <div className="synth-section">
         <div className="synth-section-title">OSC 1</div>
         <div className="osc-type-btns">
-          {[['∿','sine'],['⊓','square'],['∧','sawtooth'],['⌇','triangle']].map(([icon, type]) => (
+          {WAVES.map(([icon, type]) => (
             <button key={type} className={`osc-type-btn ${params.osc1Type === type ? 'on' : ''}`}
               onClick={() => onUpdate('osc1Type', type)} title={type}>{icon}</button>
           ))}
@@ -87,8 +95,8 @@ export default function SynthPanel({ params, onUpdate, effectsMode }) {
         <div className="synth-row">
           <Knob value={params.osc1Detune} min={-50} max={50} onChange={v => onUpdate('osc1Detune', v)}
             label="TUNE" size={34} color="var(--accent-purple)" />
-          <Knob value={50} min={0} max={100} onChange={() => {}} label="OCT" size={34} color="var(--accent-purple)" />
-          <Knob value={70} min={0} max={100} onChange={() => {}} label="LEVEL" size={34} color="var(--accent-purple)" />
+          <Knob value={params.osc1Oct} min={-3} max={3} onChange={v => onUpdate('osc1Oct', Math.round(v))} label="OCT" size={34} color="var(--accent-purple)" />
+          <Knob value={params.osc1Level} min={0} max={100} onChange={v => onUpdate('osc1Level', v)} label="LEVEL" size={34} color="var(--accent-purple)" />
         </div>
       </div>
 
@@ -96,7 +104,7 @@ export default function SynthPanel({ params, onUpdate, effectsMode }) {
       <div className="synth-section">
         <div className="synth-section-title">OSC 2</div>
         <div className="osc-type-btns">
-          {[['∿','sine'],['⊓','square'],['∧','sawtooth'],['⌇','triangle']].map(([icon, type]) => (
+          {WAVES.map(([icon, type]) => (
             <button key={type} className={`osc-type-btn ${params.osc2Type === type ? 'on' : ''}`}
               onClick={() => onUpdate('osc2Type', type)} title={type}>{icon}</button>
           ))}
@@ -104,8 +112,8 @@ export default function SynthPanel({ params, onUpdate, effectsMode }) {
         <div className="synth-row">
           <Knob value={params.osc2Detune} min={-50} max={50} onChange={v => onUpdate('osc2Detune', v)}
             label="TUNE" size={34} color="var(--accent-blue)" />
-          <Knob value={40} min={0} max={100} onChange={() => {}} label="OCT" size={34} color="var(--accent-blue)" />
-          <Knob value={50} min={0} max={100} onChange={() => {}} label="LEVEL" size={34} color="var(--accent-blue)" />
+          <Knob value={params.osc2Oct} min={-3} max={3} onChange={v => onUpdate('osc2Oct', Math.round(v))} label="OCT" size={34} color="var(--accent-blue)" />
+          <Knob value={params.osc2Level} min={0} max={100} onChange={v => onUpdate('osc2Level', v)} label="LEVEL" size={34} color="var(--accent-blue)" />
         </div>
       </div>
 
@@ -144,25 +152,28 @@ export default function SynthPanel({ params, onUpdate, effectsMode }) {
       <div className="synth-section">
         <div className="synth-section-title">LFO</div>
         <div className="osc-type-btns">
-          {['∿','⊓','∧','⌇'].map((icon, i) => (
-            <button key={i} className={`osc-type-btn ${i === 0 ? 'on' : ''}`}>{icon}</button>
+          {WAVES.map(([icon, type]) => (
+            <button key={type} className={`osc-type-btn ${params.lfoShape === type ? 'on' : ''}`}
+              onClick={() => updateLfo('lfoShape', type)} title={type}>{icon}</button>
           ))}
         </div>
         <div className="synth-row">
-          <Knob value={params.lfoRate} min={0} max={100} onChange={v => onUpdate('lfoRate', v)}
+          <Knob value={params.lfoRate} min={0} max={100} onChange={v => updateLfo('lfoRate', v)}
             label="RATE" size={34} color="var(--accent-yellow)" />
-          <Knob value={params.lfoDepth} min={0} max={100} onChange={v => onUpdate('lfoDepth', v)}
+          <Knob value={params.lfoDepth} min={0} max={100} onChange={v => updateLfo('lfoDepth', v)}
             label="DEPTH" size={34} color="var(--accent-yellow)" />
         </div>
         <div style={{ display: 'flex', gap: 3, marginTop: 2 }}>
-          {['FILTER','PITCH','AMP'].map(t => (
-            <button key={t} style={{
+          {['filter','pitch','amp'].map(t => (
+            <button key={t} aria-pressed={params.lfoTarget === t}
+              title={params.lfoTarget === t ? 'Press again to switch the LFO off' : `Move the ${t} with the LFO`}
+              onClick={() => onUpdate('lfoTarget', params.lfoTarget === t ? null : t)} style={{
               flex: 1, height: 16, border: '1px solid var(--border-default)',
-              background: t === 'FILTER' ? 'var(--accent-yellow)' : 'var(--bg-element)',
-              color: t === 'FILTER' ? '#000' : 'var(--text-muted)',
+              background: params.lfoTarget === t ? 'var(--accent-yellow)' : 'var(--bg-element)',
+              color: params.lfoTarget === t ? '#000' : 'var(--text-muted)',
               fontFamily: 'var(--font-mono)', fontSize: 'calc(6px * var(--font-scale, 1))', letterSpacing: '0.08em',
               borderRadius: 2, cursor: 'pointer',
-            }}>{t}</button>
+            }}>{t.toUpperCase()}</button>
           ))}
         </div>
       </div>

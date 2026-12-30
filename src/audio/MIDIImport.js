@@ -4,8 +4,8 @@
 // back yet is reported in `warnings`, never dropped in silence.
 
 import { instrumentForProgram } from './instruments.js';
+import { meterOf, TIME_SIGNATURES } from './notes.js';
 
-const BEATS_PER_BAR = 4;
 const DRUM_CHANNEL  = 9;
 const FIRST_TRACK_ID = 101; // 1–8 belong to the built-in drum and synth tracks
 const COLORS = ['#9b72ff', '#ffbe45', '#4a9eff', '#00d4b4', '#ff4466', '#ff6b35'];
@@ -212,6 +212,8 @@ export const MIDIImport = {
 
     const firstNote = parts.reduce((min, p) => Math.min(min, p.notes[0].tick), Infinity);
     const bpm = tempos.filter(t => t.tick <= firstNote).pop()?.bpm ?? 120; // 120 is the MIDI standard's default
+    const timeSig = TIME_SIGNATURES.includes(meters[0]) ? meters[0] : '4/4';
+    const bar     = meterOf(timeSig).beats;
     const partsInTrack = (i) => parts.filter(p => p.trackIndex === i).length;
 
     const tracks = [], clips = [];
@@ -247,7 +249,7 @@ export const MIDIImport = {
       });
       clips.push({
         id: `m${stamp}_${i}`, trackId: id, type: 'midi', name, color, startBeat: 0,
-        durationBeats: Math.ceil((end - 1e-6) / BEATS_PER_BAR) * BEATS_PER_BAR,
+        durationBeats: Math.ceil((end - 1e-6) / bar) * bar,
         notes, isDrums,
         ...(isDrums ? {} : { program: part.program ?? 0 }),
       });
@@ -258,8 +260,9 @@ export const MIDIImport = {
     if (tempos.some(t => t.tick > firstNote && t.bpm !== bpm)) {
       warnings.push(`The tempo changes during this song. It will play at ${bpm} BPM throughout.`);
     }
-    const oddMeters = [...new Set(meters.filter(m => m !== '4/4'))];
-    if (oddMeters.length) warnings.push(`This song uses ${oddMeters.join(', ')} time. The notes are right, but the bar lines are drawn in 4/4.`);
+    if (meters.some(m => m !== timeSig)) {
+      warnings.push(`This song uses ${[...new Set(meters)].join(', ')} time. The notes are right, but the bar lines are drawn in ${timeSig}.`);
+    }
     if (bends) warnings.push('Pitch bends were left out, because they cannot be played yet.');
 
     if (parts.some(p => p.channel !== DRUM_CHANNEL && p.program >= 120)) {
@@ -269,6 +272,7 @@ export const MIDIImport = {
     return {
       projectName: fileName.replace(/\.midi?$/i, '') || 'Imported',
       bpm, tracks, clips, steps: {}, noteCount, warnings,
+      mix: { feel: { timeSig } },
     };
   },
 };

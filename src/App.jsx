@@ -35,10 +35,11 @@ import { AutoSave }       from './audio/AutoSave.js'
 import { VersionHistory } from './audio/VersionHistory.js'
 import { StemExport }     from './audio/StemExport.js'
 import { MIDIImport }     from './audio/MIDIImport.js'
-import { songBars }       from './audio/notes.js'
+import { meterOf, songBars } from './audio/notes.js'
 import MidiImportReport   from './components/MidiImportReport'
 import InstrumentPicker   from './components/InstrumentPicker'
 import { instrumentInfo, trackInstrument } from './audio/instruments.js'
+import { mixEffectSwitch } from './audio/effects.js'
 
 const INITIAL_SYNTH = {
   osc1Type: 'sawtooth', osc1Detune: 0,
@@ -99,6 +100,26 @@ export default function App() {
     return () => window.removeEventListener('keydown', handler);
   }, [daw.undo, daw.redo]);
 
+  // Space plays and stops, R records, L turns looping on and off
+  const overlayOpen = showTemplateModal || showRestoreModal || showProject || showVersionHistory || showExport || showTutorial || midiReport;
+  useEffect(() => {
+    if (overlayOpen) return;
+    const handler = (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+      const { tagName, type, isContentEditable } = e.target;
+      if (isContentEditable || /^(TEXTAREA|SELECT)$/.test(tagName) || (tagName === 'INPUT' && type !== 'range')) return;
+      const key = e.key.toLowerCase();
+      if (key === ' ') { e.preventDefault(); daw.setIsPlaying(!daw.isPlaying); }
+      else if (key === 'r' && !daw.isPlaying) daw.setIsPlaying(true);
+      else if (key === 'l') daw.setIsLooping(on => !on);
+    };
+    // A focused button would also react to Space when the key comes up
+    const swallow = (e) => { if (e.key === ' ' && e.target.tagName === 'BUTTON') e.preventDefault(); };
+    window.addEventListener('keydown', handler);
+    window.addEventListener('keyup', swallow);
+    return () => { window.removeEventListener('keydown', handler); window.removeEventListener('keyup', swallow); };
+  }, [overlayOpen, daw.isPlaying, daw.setIsPlaying, daw.setIsLooping]);
+
   // Keep a ref to the latest state so the auto-save interval always reads fresh values
   const autoSaveRef = useRef({});
   autoSaveRef.current = {
@@ -140,13 +161,14 @@ export default function App() {
   const handleStemExport = useCallback(async () => {
     try {
       const state = audibleState();
-      await StemExport.export(state, { numBars: songBars(state.clips) });
+      await StemExport.export(state, { numBars: songBars(state.clips, state.mix.feel.timeSig) });
     } catch (e) { console.error('Stem export failed:', e); }
   }, [audibleState]);
 
   // For every track, including those with knob settings of their own.
   const handleSynthUpdate = useCallback((key, value) => {
-    setSynthParams(prev => ({ ...prev, [key]: value }));
+    const fx = mixEffectSwitch(key); // turning an effect's knob switches it on
+    setSynthParams(prev => ({ ...prev, ...(fx ? { [fx]: true } : {}), [key]: value }));
     setTracks(prev => prev.some(t => t.synthParams)
       ? prev.map(t => t.synthParams ? { ...t, synthParams: { ...t.synthParams, [key]: value } } : t) : prev);
   }, []);
@@ -154,7 +176,7 @@ export default function App() {
   const handleApplyTemplate = useCallback((template) => {
     setTracks(template.tracks ?? []);
     setBpm(template.bpm ?? 128);
-    if (template.synthParams) setSynthParams(template.synthParams);
+    setSynthParams({ ...INITIAL_SYNTH, ...template.synthParams });
     daw.applyTemplate(template);
     setShowTemplateModal(false);
   }, [daw]);
@@ -170,7 +192,7 @@ export default function App() {
       setPianoClipId(song.clips[0].id);
       setCenterTab('arrange');
       setShowProject(false);
-      setMidiReport({ ...song, trackCount: song.tracks.length, bars: songBars(song.clips) });
+      setMidiReport({ ...song, trackCount: song.tracks.length, bars: songBars(song.clips, song.mix.feel.timeSig) });
     } catch (e) {
       setMidiReport({ error: e.message });
     }
@@ -185,7 +207,8 @@ export default function App() {
       tracks:      project.tracks ?? tracks,
       clips:       project.clips,
       autoLanes:   project.automationLanes,
-      synthParams: Object.keys(project.synthParams ?? {}).length ? project.synthParams : undefined,
+      synthParams: project.synthParams,
+      warpMarkers: project.warpMarkers,
       // Files saved before the drum pattern was kept leave the current one alone.
       steps:       project.steps ?? daw.sequencerSteps,
       stepProbs:   project.stepProbs,
@@ -267,6 +290,7 @@ export default function App() {
     setBottomTab('samples');
   }, []);
 
+  const barBeats  = meterOf(daw.timeSig).beats;
   const midiClips = daw.clips.filter(c => c.type === 'midi');
   const pianoClip = midiClips.find(c => c.id === pianoClipId)
     ?? midiClips.find(c => c.trackId === 6) ?? midiClips.find(c => c.notes?.length) ?? midiClips[0] ?? null;
@@ -370,6 +394,15 @@ export default function App() {
         autoRecording={daw.autoRecording}
         onAutoRecordToggle={() => daw.setAutoRecording(v => !v)}
         onStemExport={handleStemExport}
+        isLooping={daw.isLooping}
+        onLoopToggle={() => daw.setIsLooping(on => !on)}
+        isMetronome={daw.isMetronome}
+        onMetronomeToggle={() => daw.setIsMetronome(on => !on)}
+        timeSig={daw.timeSig}
+        onTimeSigChange={daw.setTimeSig}
+        masterVolume={daw.masterVolume}
+        onMasterVolumeChange={daw.setMasterVolume}
+        getBeat={daw.getBeat}
         highVis={highVis}
         onHighVisToggle={() => setHighVis(v => !v)}
       />
@@ -426,6 +459,8 @@ export default function App() {
               onClipSelect={setSelectedClipId}
               onClipOpen={id => { setPianoClipId(id); setCenterTab('piano'); }}
               totalBeats={daw.loopBeats}
+              barBeats={barBeats}
+              getBeat={daw.getBeat}
               instrumentLabel={t => { const v = instrumentOf(t); return v && instrumentInfo(v).label.replace(' (knobs)', ''); }}
               onInstrumentOpen={id => { setSoundTrackId(id); handleBottomTab('synth'); }}
               warpMarkers={daw.warpMarkers}
@@ -441,6 +476,7 @@ export default function App() {
               onClipChange={setPianoClipId}
               notes={pianoClip?.notes}
               beats={pianoClip?.durationBeats}
+              barBeats={barBeats}
               onAddNote={note => pianoClip && daw.addNote(pianoClip.id, note)}
               onRemoveNote={id => daw.removeNote(pianoClip.id, id)}
               onUpdateNote={(id, updates) => daw.updateNote(pianoClip.id, id, updates)}
@@ -464,6 +500,8 @@ export default function App() {
           {centerTab === 'beat' && (
             <StepSequencer
               tracks={drumTracks}
+              stepsPerBar={barBeats * 4}
+              onTrackUpdate={handleTrackUpdate}
               steps={daw.sequencerSteps}
               onStepsChange={daw.setSequencerSteps}
               stepProbs={daw.stepProbs}
@@ -504,6 +542,8 @@ export default function App() {
               key={daw.templateVersion}
               getTrackSettings={daw.getTrackSettings}
               getMasterSettings={daw.getMasterSettings}
+              masterVolume={daw.masterVolume}
+              onMasterVolumeChange={daw.setMasterVolume}
               tracks={tracks}
               onTrackUpdate={handleTrackUpdate}
               isPlaying={daw.isPlaying}
@@ -560,9 +600,11 @@ export default function App() {
               <div style={{ flex: 1, overflow: 'hidden' }}>
                 {!soundTrack || soundOf === 'synth' ? (
                   <SynthPanel params={soundTrack?.synthParams ?? synthParams}
-                    onUpdate={(key, value) => (soundTrack
-                      ? handleTrackUpdate(soundTrack.id, { synthParams: { ...(soundTrack.synthParams ?? synthParams), [key]: value } })
-                      : handleSynthUpdate(key, value))} />
+                    onUpdate={(key, value) => {
+                      const changes = typeof key === 'object' ? key : { [key]: value };
+                      if (soundTrack) handleTrackUpdate(soundTrack.id, { synthParams: { ...(soundTrack.synthParams ?? synthParams), ...changes } });
+                      else Object.entries(changes).forEach(([k, v]) => handleSynthUpdate(k, v));
+                    }} />
                 ) : (
                   <p style={{ padding: 16, margin: 0, color: 'var(--text-secondary)', fontSize: 'calc(12px * var(--font-scale, 1))', lineHeight: 1.6 }}>
                     {soundOf
@@ -656,7 +698,9 @@ export default function App() {
           )}
           {bottomTab === 'modmatrix' && (
             <ModMatrix
+              key={daw.templateVersion}
               tracks={tracks}
+              modSlots={daw.modSlots}
               onModSlotsChange={daw.setModSlots}
             />
           )}
@@ -689,11 +733,7 @@ export default function App() {
             <SampleBrowserPanel
               tracks={tracks}
               bpm={bpm}
-              onAddSampleToTrack={(sample, track) => {
-                // Create an audio clip placeholder on the track
-                const clip = { id: `clip_${Date.now()}`, trackId: track.id, type: 'audio', startBeat: daw.currentBeat, duration: 4, label: sample.name, color: track.color };
-                daw.dispatchClips?.({ type: 'ADD', clip });
-              }}
+              onAddSampleToTrack={daw.addSample}
             />
           )}
           {bottomTab === 'aichat' && (
@@ -712,6 +752,8 @@ export default function App() {
               isMonitoring={daw.isMonitoring}
               onMonitoringChange={daw.setIsMonitoring}
               inputGain={daw.inputGain}
+              inputOptions={daw.inputOptions}
+              onOptionChange={daw.setInputOption}
               onGainChange={daw.setInputGain}
               latencyCompensation={daw.latencyCompensation}
               onLatencyChange={daw.setLatencyCompensation}

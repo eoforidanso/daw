@@ -6,7 +6,7 @@ export class Recorder {
     this.isRecording = false;
   }
 
-  async start(deviceId) {
+  async start(deviceId, stereo = false) {
     const constraints = {
       audio: {
         deviceId: deviceId && deviceId !== 'default' ? { exact: deviceId } : undefined,
@@ -14,6 +14,7 @@ export class Recorder {
         noiseSuppression: false,
         autoGainControl: false,
         latency: 0,
+        channelCount: stereo ? 2 : 1,
       },
     };
     this.stream = await navigator.mediaDevices.getUserMedia(constraints);

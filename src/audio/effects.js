@@ -87,7 +87,7 @@ export function createDistortion(ctx, { drive = 0, mix = 0.8 } = {}) {
     const n = 512, curve = new Float32Array(n);
     const k = amount === 0 ? 0.001 : amount * 600;
     for (let i = 0; i < n; i++) {
-      const x = (i * 2) / n - 1;
+      const x = (i * 2) / (n - 1) - 1; // centred, so silence stays silent
       curve[i] = ((Math.PI + k) * x) / (Math.PI + k * Math.abs(x));
     }
     return curve;
@@ -255,7 +255,7 @@ export function createBitcrusher(ctx, { bits = 8, mix = 0.8 } = {}) {
     const curve = new Float32Array(n);
     const steps = Math.pow(2, Math.max(1, Math.min(16, b)));
     for (let i = 0; i < n; i++) {
-      const x = (i * 2) / n - 1;
+      const x = (i * 2) / (n - 1) - 1; // centred, so silence stays silent
       curve[i] = Math.round(x * steps) / steps;
     }
     return curve;
@@ -300,7 +300,7 @@ export function createTapeSaturation(ctx, { drive = 0.3, warmth = 0.5, mix = 0.7
     const denom = 1 + d * 0.5;
     const scale = 1 + d * 5;
     for (let i = 0; i < n; i++) {
-      const x = (i * 2) / n - 1;
+      const x = (i * 2) / (n - 1) - 1; // centred, so silence stays silent
       curve[i] = Math.tanh(x * scale) / denom;
     }
     return curve;
@@ -358,3 +358,28 @@ export function createEffect(ctx, type, params = {}) {
   const kept = { ...params };
   return { ...effect, type, params: kept, update(k, v) { if (kept[k] !== v) { kept[k] = v; effect.update(k, v); } } };
 }
+
+// ── EFFECTS tab: effects on the whole mix ─────────────────────────
+// The knobs are kept with the synth settings (0–100); `${id}On` says whether the effect is on.
+const percent = (v) => v / 100;
+export const MIX_EFFECTS = [
+  { id: 'reverb',     type: 'REV',  name: 'REVERB',  knobs: [['reverbMix', 'MIX', 'mix', percent], ['reverbSize', 'SIZE', 'size', percent]] },
+  { id: 'delay',      type: 'DLY',  name: 'DELAY',   knobs: [['delayTime', 'TIME', 'time', v => Math.max(0.01, v / 50)], ['delayFeedback', 'FEEDBK', 'feedback', v => v / 100 * 0.95], ['delayMix', 'MIX', 'mix', percent]] },
+  { id: 'distortion', type: 'DIST', name: 'DISTORT', knobs: [['distortion', 'DRIVE', 'drive', percent]] },
+  { id: 'chorus',     type: 'CHO',  name: 'CHORUS',  knobs: [['chorus', 'DEPTH', 'depth', percent]] },
+];
+const MIX_ORDER = ['DIST', 'CHO', 'DLY', 'REV'];
+
+// The switch that turning this knob should flip on, if it belongs to an effect.
+export const mixEffectSwitch = (knob) => {
+  const fx = MIX_EFFECTS.find(e => e.knobs.some(([key]) => key === knob));
+  return fx && `${fx.id}On`;
+};
+
+export const mixEffects = (settings = {}) => MIX_ORDER
+  .map(type => MIX_EFFECTS.find(e => e.type === type))
+  .filter(e => settings[`${e.id}On`])
+  .map(e => ({
+    type: e.type,
+    params: Object.fromEntries(e.knobs.filter(([key]) => settings[key] !== undefined).map(([key, , param, scale]) => [param, scale(settings[key])])),
+  }));

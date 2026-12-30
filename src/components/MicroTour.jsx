@@ -10,7 +10,7 @@ export const MICRO_TOURS = {
     steps: [
       {
         title: 'What is Warping?',
-        body: 'Warp time-stretches audio to match your project BPM — like fitting a 130 BPM drum loop into a 107 BPM project — without changing pitch.',
+        body: 'Warp time-stretches audio to match your project BPM — like fitting a 130 BPM drum loop into a 107 BPM project. The pitch moves with the speed, as on a tape machine.',
       },
       {
         title: 'Placing Warp Markers',
