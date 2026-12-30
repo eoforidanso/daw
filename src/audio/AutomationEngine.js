@@ -81,17 +81,40 @@ function applyValueToBus(bus, param, val) {
   }
 }
 
+// The automated beat-morph amount at this beat, or null when it is not automated.
+export function morphAt(lanes, beat) {
+  const lane = lanes.find(l => l.param === 'morph' && l.points.length);
+  return lane ? interpolate(lane.points, beat) : null;
+}
+
+// Mod matrix: moves faders and effect mixes with an LFO. `time` is in seconds.
+export function applyModSlots(slots, time, engine) {
+  for (const slot of slots) {
+    if (!slot.enabled || !slot.destTrackId || slot.depth === 0) continue;
+    const bus = engine.getBus(Number(slot.destTrackId));
+    if (!bus) continue;
+    const phase = (slot.sourceRate ?? 1) * time;
+    const lfo = {
+      LFO_SINE: () => Math.sin(2 * Math.PI * phase),
+      LFO_TRI:  () => 4 * Math.abs((phase % 1) - 0.5) - 1,
+      LFO_SQ:   () => (phase % 1 < 0.5 ? 1 : -1),
+      RANDOM:   () => Math.random() * 2 - 1,
+    }[slot.sourceType]?.() ?? 0;
+    const amount = (slot.depth / 100) * lfo;
+    // Faders run 0–100 and pan -100–100.
+    if (slot.destParam === 'volume')   bus.setVolume(Math.max(0, Math.min(100, 80 + amount * 100)));
+    else if (slot.destParam === 'pan') bus.setPan(Math.max(-100, Math.min(100, amount * 100)));
+    else if (/^fx:[01]:mix$/.test(slot.destParam)) {
+      bus.getInsert(Number(slot.destParam.split(':')[1]))?.update('mix', Math.max(0, Math.min(1, 0.5 + amount * 0.5)));
+    }
+  }
+}
+
 // Call from scheduler on every tick to push automation to bus parameters.
-// Returns an `extras` object for global params (e.g. { morph: 45 }).
 export function applyAutomation(lanes, beat, engine) {
   const byTrack = {};
-  const extras  = {};
   for (const lane of lanes) {
-    if (lane.param === 'morph') {
-      const val = interpolate(lane.points, beat);
-      if (val !== null) extras.morph = val;
-      continue;
-    }
+    if (lane.param === 'morph') continue; // not a bus setting; see morphAt
     if (!byTrack[lane.trackId]) byTrack[lane.trackId] = [];
     byTrack[lane.trackId].push(lane);
   }
@@ -104,7 +127,6 @@ export function applyAutomation(lanes, beat, engine) {
       applyValueToBus(bus, lane.param, val);
     }
   }
-  return extras;
 }
 
 // Call from scheduler on every tick, after applyAutomation, so clip automation

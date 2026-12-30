@@ -18,6 +18,10 @@ export const AutoSave = {
       clips:       stripAudio(state.clips),
       autoLanes:   state.autoLanes ?? [],
       steps:       state.steps ?? {},
+      stepProbs:   state.stepProbs,
+      stepVels:    state.stepVels,
+      synthParams: state.synthParams,
+      mix:         state.mix,
       warpMarkers: state.warpMarkers ?? {},
       savedAt:     Date.now(),
     };

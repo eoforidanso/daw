@@ -333,3 +333,28 @@ export function createTapeSaturation(ctx, { drive = 0.3, warmth = 0.5, mix = 0.7
     },
   };
 }
+
+// ── Mixer insert slots ────────────────────────────────────────────
+// Slot order matches the mixer buttons and the automation names (fx:0 is REV).
+export const FX_ORDER = ['REV', 'DLY', 'DIST', 'CHO', 'PHA', 'FLG', 'BIT', 'TAPE'];
+
+const FACTORIES = {
+  REV:  createReverb,
+  DLY:  createDelay,
+  DIST: (ctx) => createDistortion(ctx, { drive: 0.5 }),
+  CHO:  createChorus,
+  PHA:  createPhaser,
+  FLG:  createFlanger,
+  BIT:  createBitcrusher,
+  TAPE: createTapeSaturation,
+};
+
+// An effect that remembers what was changed on it, so it can be saved and rebuilt.
+export function createEffect(ctx, type, params = {}) {
+  const make = FACTORIES[type];
+  if (!make) return null;
+  const effect = make(ctx);
+  Object.entries(params).forEach(([k, v]) => effect.update(k, v));
+  const kept = { ...params };
+  return { ...effect, type, params: kept, update(k, v) { if (kept[k] !== v) { kept[k] = v; effect.update(k, v); } } };
+}

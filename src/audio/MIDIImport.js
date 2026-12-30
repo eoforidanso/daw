@@ -3,6 +3,8 @@
 // note's timing, length and velocity as written. Anything this app cannot play
 // back yet is reported in `warnings`, never dropped in silence.
 
+import { instrumentForProgram } from './instruments.js';
+
 const BEATS_PER_BAR = 4;
 const DRUM_CHANNEL  = 9;
 const FIRST_TRACK_ID = 101; // 1–8 belong to the built-in drum and synth tracks
@@ -238,6 +240,7 @@ export const MIDIImport = {
 
       tracks.push({
         id, name, color, type: isDrums ? 'drum' : 'synth', instrument,
+        ...(isDrums ? {} : { voice: instrumentForProgram(part.program) }),
         volume: volume === undefined ? 75 : Math.round((volume / 127) * 100),
         pan:    pan === undefined ? 0 : Math.max(-100, Math.min(100, Math.round(((pan - 64) / 63) * 100))),
         mute: false, solo: false,
@@ -258,6 +261,10 @@ export const MIDIImport = {
     const oddMeters = [...new Set(meters.filter(m => m !== '4/4'))];
     if (oddMeters.length) warnings.push(`This song uses ${oddMeters.join(', ')} time. The notes are right, but the bar lines are drawn in 4/4.`);
     if (bends) warnings.push('Pitch bends were left out, because they cannot be played yet.');
+
+    if (parts.some(p => p.channel !== DRUM_CHANNEL && p.program >= 120)) {
+      warnings.push('Sound effects such as birdsong or applause play as a soft pad, because there is no matching sound.');
+    }
 
     return {
       projectName: fileName.replace(/\.midi?$/i, '') || 'Imported',

@@ -1,25 +1,28 @@
+import { createEffect } from './effects.js';
+
 export class TrackBus {
-  constructor(ctx, masterInput, { volume = 80, pan = 0, mute = false } = {}) {
+  constructor(ctx, masterInput, { volume = 80, pan = 0, mute = false, eq = {}, inserts = [] } = {}) {
     this.ctx = ctx;
     this._volume = volume;
     this._muted = mute;
+    this._eq = { low: 0, mid: 0, high: 0, ...eq };
 
     // ── 3-band EQ ──────────────────────────────────────
     this.eqLow = ctx.createBiquadFilter();
     this.eqLow.type = 'lowshelf';
     this.eqLow.frequency.value = 120;
-    this.eqLow.gain.value = 0;
+    this.eqLow.gain.value = this._eq.low;
 
     this.eqMid = ctx.createBiquadFilter();
     this.eqMid.type = 'peaking';
     this.eqMid.frequency.value = 1500;
     this.eqMid.Q.value = 0.9;
-    this.eqMid.gain.value = 0;
+    this.eqMid.gain.value = this._eq.mid;
 
     this.eqHigh = ctx.createBiquadFilter();
     this.eqHigh.type = 'highshelf';
     this.eqHigh.frequency.value = 8000;
-    this.eqHigh.gain.value = 0;
+    this.eqHigh.gain.value = this._eq.high;
 
     // ── Fader ───────────────────────────────────────────
     this.fader = ctx.createGain();
@@ -43,7 +46,7 @@ export class TrackBus {
     this.analyser.connect(masterInput);
 
     // Insert effect slots (null = bypassed) — 8 slots: REV DLY DIST CHO PHA FLG BIT TAPE
-    this._inserts = Array(8).fill(null);
+    this._inserts = Array(8).fill(null).map((_, i) => (inserts[i] ? createEffect(ctx, inserts[i].type, inserts[i].params) : null));
     // Plugin rack instances (ordered, unlimited) — chained after inserts, before the fader
     this._plugins = [];
     // External chain edges we created ourselves, so rebuilds only tear those down
@@ -76,7 +79,9 @@ export class TrackBus {
 
   setEQ(band, gainDb) {
     const node = { low: this.eqLow, mid: this.eqMid, high: this.eqHigh }[band];
-    if (node) node.gain.linearRampToValueAtTime(gainDb, this.ctx.currentTime + 0.02);
+    if (!node) return;
+    this._eq[band] = gainDb;
+    node.gain.linearRampToValueAtTime(gainDb, this.ctx.currentTime + 0.02);
   }
 
   // ── Insert effects + plugin rack chain ─────────────────
@@ -109,6 +114,11 @@ export class TrackBus {
   }
 
   getInsert(slot) { return this._inserts[slot] ?? null; }
+
+  // EQ and insert effects, in the form the constructor takes. Volume, pan and mute live on the track.
+  getSettings() {
+    return { eq: { ...this._eq }, inserts: this._inserts.map(i => (i ? { type: i.type, params: { ...i.params } } : null)) };
+  }
 
   // ── Plugin rack (unlimited, ordered) ──────────────────
   addPlugin(instance) {

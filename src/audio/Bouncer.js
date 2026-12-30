@@ -1,14 +1,18 @@
-// WAV export engine — renders the full project to a stereo WAV file using OfflineAudioContext.
-// No external libraries required: drum synthesis + synth voices are self-contained.
-import { drumVoice, noteDuration, noteGain, notePitch } from './notes.js';
-
-function midiToFreq(midi) { return 440 * Math.pow(2, (midi - 69) / 12); }
+// WAV export — renders the project offline through the same instruments, track
+// buses and master section as live playback, so the file is what you hear.
+import { TrackBus } from './TrackBus.js';
+import { MasterBus } from './MasterBus.js';
+import { pluginRegistry } from './PluginAPI.js';
+import { applyAutomation, applyClipAutomation, applyModSlots, morphAt } from './AutomationEngine.js';
+import { playDrum } from './instruments.js';
+import { playRange, stepHit, STEP_ROWS } from './sequence.js';
+import { isAudible, songBeats } from './notes.js';
 
 function writeStr(v, off, str) {
   for (let i = 0; i < str.length; i++) v.setUint8(off + i, str.charCodeAt(i));
 }
 
-function encodeWAV(buffer) {
+export function encodeWAV(buffer) {
   const nc  = buffer.numberOfChannels;
   const sr  = buffer.sampleRate;
   const len = buffer.length;
@@ -37,190 +41,132 @@ function encodeWAV(buffer) {
   return new Blob([ab], { type: 'audio/wav' });
 }
 
-// ── Drum synthesis ────────────────────────────────────────────────────────────
+// ── Rendering ─────────────────────────────────────────────────────────────────
 
-function kick(ctx, t, dest) {
-  const o = ctx.createOscillator(), g = ctx.createGain();
-  o.type = 'sine';
-  o.frequency.setValueAtTime(160, t);
-  o.frequency.exponentialRampToValueAtTime(40, t + 0.08);
-  g.gain.setValueAtTime(2.0, t);
-  g.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
-  o.connect(g); g.connect(dest);
-  o.start(t); o.stop(t + 0.5);
-}
+const TAIL_SEC  = 3;     // room for reverb and echoes to die away
+const AHEAD_SEC = 0.15;  // notes are placed this long before they sound
 
-function noise(ctx, dur) {
-  const b = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * dur), ctx.sampleRate);
-  const d = b.getChannelData(0);
-  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  return b;
-}
+const movesDuringSong = ({ clips = [], autoLanes = [], modSlots = [] }) =>
+  autoLanes.some(l => l.points.length) || modSlots.some(s => s.enabled) ||
+  clips.some(c => c.automation?.some(l => l.points.length));
 
-function snare(ctx, t, dest) {
-  const dur = 0.18;
-  const ns  = ctx.createBufferSource(); ns.buffer = noise(ctx, dur);
-  const bp  = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = 0.8;
-  const g   = ctx.createGain();
-  g.gain.setValueAtTime(0.9, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  ns.connect(bp); bp.connect(g); g.connect(dest); ns.start(t);
+// Moving a fader during an offline render needs OfflineAudioContext.suspend, which Firefox does not have.
+export const automationLost = (state) =>
+  movesDuringSong(state) && typeof globalThis.OfflineAudioContext?.prototype?.suspend !== 'function';
 
-  const o = ctx.createOscillator(), og = ctx.createGain();
-  o.type = 'triangle'; o.frequency.value = 200;
-  og.gain.setValueAtTime(0.5, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
-  o.connect(og); og.connect(dest); o.start(t); o.stop(t + 0.1);
-}
+/**
+ * @param {object} state  bpm, tracks, clips, steps, stepProbs, stepVels, synthParams, autoLanes,
+ *                        mix (effects and mastering, see captureMix), and what is switched on
+ *                        right now: arp, chordMode, morph, modSlots
+ * @param {object} options
+ * @param {number[]} [options.trackIds] only these tracks
+ * @param {boolean}  [options.mastering=true] false leaves out the mastering, for stems
+ * @returns {Promise<AudioBuffer>}
+ */
+export async function renderSong(state, { numBars = 16, sampleRate = 44100, trackIds, mastering = true, onProgress } = {}) {
+  const { bpm = 128, clips = [], steps = {}, stepProbs, stepVels, synthParams, autoLanes = [], modSlots = [], chordMode, arp, morph, mix = {} } = state;
+  const wanted = (id) => !trackIds || trackIds.includes(id);
+  const tracks = (state.tracks ?? []).map(t => ({ ...t, mute: !wanted(t.id) || !isAudible(t, state.tracks) }));
 
-function hihat(ctx, t, dest, open = false) {
-  const dur = open ? 0.32 : 0.04;
-  const ns  = ctx.createBufferSource(); ns.buffer = noise(ctx, dur);
-  const hp  = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 7000;
-  const g   = ctx.createGain();
-  g.gain.setValueAtTime(0.35, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  ns.connect(hp); hp.connect(g); g.connect(dest); ns.start(t);
-}
+  const spb     = 60 / bpm;
+  const endBeat = numBars * 4;
+  const endSec  = endBeat * spb;
+  const ctx     = new OfflineAudioContext(2, Math.ceil(sampleRate * (endSec + TAIL_SEC)), sampleRate);
 
-function clap(ctx, t, dest) {
-  [0, 0.008, 0.018].forEach(dt => {
-    const s = t + dt;
-    const ns  = ctx.createBufferSource(); ns.buffer = noise(ctx, 0.1);
-    const bp  = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1100; bp.Q.value = 0.6;
-    const g   = ctx.createGain();
-    g.gain.setValueAtTime(0.65, s); g.gain.exponentialRampToValueAtTime(0.001, s + 0.1);
-    ns.connect(bp); bp.connect(g); g.connect(dest); ns.start(s);
-  });
-}
+  const master = new MasterBus(ctx, ctx.destination);
+  master.applySettings(mastering ? mix.master : NO_MASTERING);
 
-function scheduleDrums(ctx, steps, bpm, numBars, dest) {
-  const sd = (60 / bpm) / 4; // 16th-note duration
-  for (let bar = 0; bar < numBars; bar++) {
-    Object.entries(steps ?? {}).forEach(([name, pat]) => {
-      (pat ?? []).forEach((on, i) => {
-        if (!on) return;
-        const t  = bar * 16 * sd + i * sd;
-        const up = name.toUpperCase();
-        if (up === 'KICK')               kick(ctx, t, dest);
-        else if (up === 'SNARE')         snare(ctx, t, dest);
-        else if (up.includes('OPEN HAT')) hihat(ctx, t, dest, true);
-        else if (up.includes('HAT'))     hihat(ctx, t, dest, false);
-        else if (up === 'CLAP')          clap(ctx, t, dest);
-        else if (up.includes('TOM'))     kick(ctx, t, dest); // simplified
+  const buses = new Map();
+  for (const t of tracks) {
+    if (t.mute) continue;
+    const { eq, inserts, plugins = [] } = mix.tracks?.[t.id] ?? {};
+    const bus = new TrackBus(ctx, master.input, { volume: t.volume, pan: t.pan, eq, inserts });
+    plugins.forEach(p => bus.addPlugin(pluginRegistry.instantiate(p.pluginId, ctx, p.params)));
+    buses.set(t.id, bus);
+  }
+  const mixer   = { getBus: (id) => buses.get(id) };
+  const destFor = (id) => buses.get(id)?.input ?? master.input;
+  const timeOf  = (beat, track) => Math.max(0, beat * spb + (track?.latencyComp ?? 0) / 1000);
+  const loop    = songBeats(clips);
+  const song    = { clips, tracks, bpm, synthParams, chordMode, arp: arp && wanted(arp.trackId) ? arp : null };
+
+  // A finished note left plugged in still costs time, and a long song has thousands.
+  let ringing = [];
+  const onVoice = (voice) => ringing.push(voice);
+  const unplugFinished = (now) => {
+    ringing = ringing.filter(v => v.end > now || v.amp.disconnect());
+  };
+
+  const placeSteps = (from, to) => {
+    for (let s = Math.ceil(from * 4); s < to * 4; s++) {
+      const morphNow = { ...morph, amount: morphAt(autoLanes, (s / 4) % loop) ?? morph?.amount ?? 0 };
+      for (const [name, busId] of STEP_ROWS) {
+        const track = tracks.find(t => t.name === name);
+        if (track ? track.mute : trackIds) continue;
+        const hit = stepHit(name, s % 16, { steps, stepProbs, stepVels, feel: mix.feel, morph: morphNow });
+        if (hit) onVoice(playDrum(ctx, destFor(busId), name, timeOf((s + hit.offset) / 4, track), hit.velocity / 100));
+      }
+    }
+  };
+
+  let placed = 0; // beats
+  const placeUntil = (sec) => {
+    const to = Math.min(endBeat, sec / spb);
+    if (to <= placed) return;
+    playRange(song, placed, to, { ctx, loop, timeOf, destFor, onVoice });
+    placeSteps(placed, to);
+    placed = to;
+  };
+  const moveFaders = (sec) => {
+    const beat = (sec / spb) % loop;
+    applyAutomation(autoLanes, beat, mixer);
+    applyClipAutomation(clips, beat, mixer);
+    applyModSlots(modSlots, sec, mixer);
+  };
+
+  const moving = movesDuringSong(state);
+  let failure  = null;
+  if (typeof ctx.suspend === 'function') {
+    // Work through the song a little at a time: a long one would otherwise hold
+    // every note in memory at once, and faders could not move.
+    const every     = moving ? 0.025 : 1; // seconds
+    const perSecond = Math.round(1 / every);
+    const tick = (i) => {
+      const now = i * every;
+      if (moving) moveFaders(now);
+      if (i % perSecond === 0) {
+        unplugFinished(now);
+        placeUntil(now + 1 + AHEAD_SEC);
+        onProgress?.(Math.min(80, Math.round((now / endSec) * 80)));
+      }
+      const next = now + every;
+      if (next >= endSec) return;
+      ctx.suspend(next).then(() => {
+        try { tick(i + 1); } catch (e) { failure = e; }
+        ctx.resume();
       });
-    });
+    };
+    tick(0);
+  } else {
+    placeUntil(endSec);
   }
+
+  const buffer = await ctx.startRendering();
+  if (failure) throw failure;
+  return buffer;
 }
 
-// ── Synth voices ──────────────────────────────────────────────────────────────
-
-function makeIR(ctx) {
-  const len = Math.ceil(ctx.sampleRate * 1.8);
-  const ir  = ctx.createBuffer(2, len, ctx.sampleRate);
-  for (let c = 0; c < 2; c++) {
-    const d = ir.getChannelData(c);
-    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.2);
-  }
-  return ir;
-}
-
-// One hit of an imported drum part, as loud as it was played
-const DRUM_HITS = { KICK: kick, SNARE: snare, 'HI-HAT': hihat, CLAP: clap };
-function drumHit(ctx, note, t, dest) {
-  const g = ctx.createGain(); g.gain.value = noteGain(note); g.connect(dest);
-  DRUM_HITS[drumVoice(notePitch(note))](ctx, t, g);
-}
-
-function scheduleSynth(ctx, clips, bpm, dest, params = {}, endSec = Infinity) {
-  const {
-    osc1Type = 'sawtooth', osc2Type = 'sine',
-    osc1Detune = 0, osc2Detune = 7,
-    filterCutoff = 2000, filterRes = 20,
-    attack = 10, decay = 20, sustain = 70, release = 40,
-    reverbMix = 20,
-  } = params;
-
-  const spb = 60 / bpm;
-  const midiClips = (clips ?? []).filter(c => c.type === 'midi' && c.notes?.length);
-  if (!midiClips.length) return;
-
-  const conv  = ctx.createConvolver(); conv.buffer = makeIR(ctx);
-  const revG  = ctx.createGain(); revG.gain.value = Math.max(0, reverbMix) / 120;
-  conv.connect(revG); revG.connect(dest);
-
-  midiClips.forEach(clip => {
-    const cs = (clip.startBeat ?? 0) * spb;
-    (clip.notes ?? []).forEach(n => {
-      const t   = cs + (n.startBeat ?? 0) * spb;
-      if (t >= endSec) return;
-      if (clip.isDrums) { drumHit(ctx, n, t, dest); return; }
-      const dur = Math.max(0.04, noteDuration(n) * spb);
-      const freq = midiToFreq(notePitch(n));
-      const vel  = noteGain(n);
-
-      const atk = Math.max(0.003, (attack / 1000) * 0.4);
-      const dec = Math.max(0.003, (decay  / 1000) * 0.4);
-      const sus = Math.max(0.01, sustain / 100) * 0.3 * vel;
-      const rel = Math.max(0.02, (release / 1000) * 0.6);
-
-      const o1 = ctx.createOscillator();
-      o1.type = osc1Type; o1.frequency.value = freq; o1.detune.value = osc1Detune;
-
-      const o2 = ctx.createOscillator();
-      o2.type = osc2Type; o2.frequency.value = freq; o2.detune.value = osc2Detune;
-
-      const flt = ctx.createBiquadFilter();
-      flt.type  = 'lowpass';
-      flt.frequency.value = Math.min(filterCutoff, ctx.sampleRate / 2 - 100);
-      flt.Q.value = filterRes / 10;
-
-      const amp = ctx.createGain();
-      amp.gain.setValueAtTime(0, t);
-      amp.gain.linearRampToValueAtTime(0.28 * vel, t + atk);
-      amp.gain.linearRampToValueAtTime(sus, t + atk + dec);
-      amp.gain.setValueAtTime(sus, t + dur);
-      amp.gain.linearRampToValueAtTime(0, t + dur + rel);
-
-      o1.connect(flt); o2.connect(flt);
-      flt.connect(amp);
-      amp.connect(dest);
-      amp.connect(conv);
-
-      const stop = t + dur + rel + 0.05;
-      o1.start(t); o1.stop(stop);
-      o2.start(t); o2.stop(stop);
-    });
-  });
-}
+// Stems keep the track's own sound and level; only the safety limiter stays on.
+const NO_MASTERING = { widthOff: true, bandsOff: true, comp: { threshold: 0, ratio: 1 } };
 
 // ── Public API ────────────────────────────────────────────────────────────────
 
 export const Bouncer = {
   async bounce(state, options = {}) {
-    const { numBars = 16, sampleRate = 44100, onProgress } = options;
-    const { bpm = 128, steps = {}, clips = [], synthParams = {} } = state;
-
-    const spBar   = (60 / bpm) * 4;
-    const totalS  = spBar * numBars + 3; // +3s tail for reverb decay
-
-    const ctx = new OfflineAudioContext(2, Math.ceil(sampleRate * totalS), sampleRate);
-
-    const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -3; comp.knee.value = 3;
-    comp.ratio.value = 20; comp.attack.value = 0.001; comp.release.value = 0.1;
-    comp.connect(ctx.destination);
-
-    onProgress?.(8);
-    scheduleDrums(ctx, steps, bpm, numBars, comp);
-
-    onProgress?.(28);
-    scheduleSynth(ctx, clips, bpm, comp, synthParams, spBar * numBars);
-
-    onProgress?.(50);
-    const buffer = await ctx.startRendering();
-
-    onProgress?.(82);
+    const buffer = await renderSong(state, options);
+    options.onProgress?.(82);
     const wav = encodeWAV(buffer);
-
-    onProgress?.(100);
+    options.onProgress?.(100);
     return wav;
   },
 

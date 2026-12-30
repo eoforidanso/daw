@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { interpolate, applyAutomation, applyClipAutomation } from './AutomationEngine.js';
+import { interpolate, morphAt, applyAutomation, applyClipAutomation } from './AutomationEngine.js';
 
 function fakeBus() {
   const calls = { setVolume: [], setPan: [], setEQ: [], fxUpdates: [] };
@@ -59,12 +59,13 @@ describe('applyAutomation (track-level)', () => {
     expect(() => applyAutomation(lanes, 0, engine)).not.toThrow();
   });
 
-  it('extracts the global "morph" param instead of routing it to a bus', () => {
+  it('reads the global "morph" param separately instead of routing it to a bus', () => {
     const bus = fakeBus();
     const engine = fakeEngine({ 1: bus });
     const lanes = [{ param: 'morph', points: [{ beat: 0, value: 30 }, { beat: 4, value: 70 }] }];
-    const extras = applyAutomation(lanes, 2, engine);
-    expect(extras.morph).toBe(50);
+    applyAutomation(lanes, 2, engine);
+    expect(morphAt(lanes, 2)).toBe(50);
+    expect(morphAt([], 2)).toBe(null);
     expect(bus.calls.setVolume).toEqual([]);
   });
 

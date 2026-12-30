@@ -37,11 +37,5 @@ export function occurrences(localBeat, from, to, loopBeats) {
   return out;
 }
 
-// General MIDI percussion → the four drum voices this app can make.
-export function drumVoice(pitch) {
-  if (pitch === 35 || pitch === 36) return 'KICK';
-  if ([41, 43, 45, 47, 48, 50].includes(pitch)) return 'KICK'; // toms, until there is a tom voice
-  if ([37, 38, 40].includes(pitch)) return 'SNARE';
-  if (pitch === 39 || (pitch >= 60 && pitch <= 68)) return 'CLAP'; // hand clap, bongos, congas, agogo
-  return 'HI-HAT'; // hats, cymbals, shakers
-}
+// Mute always wins; soloing any track silences the ones that are not soloed.
+export const isAudible = (track, tracks) => !track.mute && (track.solo || !tracks.some(t => t.solo));

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import Knob from './Knob';
 import SpectrumEQ from './SpectrumEQ';
 import { MIDIExport } from '../audio/MIDIExport.js';
+import { FX_ORDER } from '../audio/effects.js';
 
 // ── Live VU meter ─────────────────────────────────────────────────
 function VUMeter({ getLevel, active }) {
@@ -57,8 +58,8 @@ function EQCurve({ low, mid, high, color }) {
 }
 
 // ── EQ section per channel ────────────────────────────────────────
-function EQSection({ trackId, color, onEQChange, onRecordParam }) {
-  const [eq, setEQ] = useState({ low: 0, mid: 0, high: 0 });
+function EQSection({ trackId, color, initial, onEQChange, onRecordParam }) {
+  const [eq, setEQ] = useState(initial);
   const update = (band, val) => {
     const next = { ...eq, [band]: val };
     setEQ(next);
@@ -102,14 +103,15 @@ function InsertSlot({ name, color, active, onToggle }) {
 }
 
 // ── Channel strip ─────────────────────────────────────────────────
-const FX_ORDER = ['REV', 'DLY', 'DIST', 'CHO', 'PHA', 'FLG', 'BIT', 'TAPE'];
 const FX_COLORS = {
   REV:'var(--accent-blue)', DLY:'var(--accent-cyan)', DIST:'var(--accent-orange)', CHO:'var(--accent-purple)',
   PHA:'#7bffcc', FLG:'#ffdb4d', BIT:'#ff4d4d', TAPE:'#c8a06e',
 };
 
-function ChannelStrip({ track, onUpdate, getLevel, isPlaying, onEQChange, isMaster, onExportMidi, onInsertToggle, onRecordParam, tracks, sidechainSource, onSidechainChange }) {
-  const [effects, setEffects] = useState(Object.fromEntries(FX_ORDER.map(k => [k, false])));
+function ChannelStrip({ track, onUpdate, getLevel, isPlaying, onEQChange, isMaster, onExportMidi, onInsertToggle, onRecordParam, tracks, sidechainSource, onSidechainChange, getSettings }) {
+  // Read from the engine, so the strip still shows what is on after the tab was closed or a project opened.
+  const [saved] = useState(() => getSettings?.(track.id));
+  const [effects, setEffects] = useState(() => Object.fromEntries(FX_ORDER.map((k, i) => [k, !!saved?.inserts[i]])));
   const color = isMaster ? 'var(--accent-cyan)' : track.color;
   const getBound = useCallback(() => getLevel(track.id), [getLevel, track.id]);
 
@@ -141,7 +143,7 @@ function ChannelStrip({ track, onUpdate, getLevel, isPlaying, onEQChange, isMast
 
       {/* EQ */}
       {!isMaster && (
-        <EQSection trackId={track.id} color={color} onEQChange={onEQChange} onRecordParam={onRecordParam} />
+        <EQSection trackId={track.id} color={color} initial={saved?.eq ?? { low: 0, mid: 0, high: 0 }} onEQChange={onEQChange} onRecordParam={onRecordParam} />
       )}
 
       {/* Insert FX slots */}
@@ -229,8 +231,11 @@ function ChannelStrip({ track, onUpdate, getLevel, isPlaying, onEQChange, isMast
 const MASTER = { id: 0, name: 'MASTER', color: 'var(--accent-cyan)', volume: 80, pan: 0, mute: false, solo: false };
 
 // ── Master bus chain controls ─────────────────────────────────────
-function MasterChain({ setMasterComp, getMasterCompReduction, getLUFS, isPlaying }) {
-  const [comp, setComp] = useState({ threshold: -18, ratio: 4, attack: 10, release: 250, knee: 8 });
+function MasterChain({ setMasterComp, getMasterCompReduction, getLUFS, isPlaying, getMasterSettings }) {
+  const [comp, setComp] = useState(() => {
+    const c = getMasterSettings?.()?.comp ?? { threshold: -18, ratio: 4, attack: 0.01, release: 0.25 };
+    return { threshold: Math.round(c.threshold), ratio: Math.round(c.ratio), attack: Math.round(c.attack * 1000), release: Math.round(c.release * 1000) };
+  });
   const [lufs, setLufs] = useState(-70);
   const [gr,   setGr]   = useState(0);
 
@@ -283,7 +288,7 @@ function MasterChain({ setMasterComp, getMasterCompReduction, getLUFS, isPlaying
   );
 }
 
-export default function Mixer({ tracks, onTrackUpdate, isPlaying, getTrackLevel, getMasterLevel, setTrackEQ, clips, bpm, onInsertToggle, onRecordParam, sidechainMap, onSidechainChange, setMasterComp, getMasterCompReduction, getLUFS }) {
+export default function Mixer({ tracks, onTrackUpdate, isPlaying, getTrackLevel, getMasterLevel, setTrackEQ, clips, bpm, onInsertToggle, onRecordParam, sidechainMap, onSidechainChange, setMasterComp, getMasterCompReduction, getLUFS, getTrackSettings, getMasterSettings }) {
   const safeGetLevel = getTrackLevel ?? (() => 0);
   const safeGetMaster = getMasterLevel ?? (() => 0);
   const safeSetEQ = setTrackEQ ?? (() => {});
@@ -315,6 +320,7 @@ export default function Mixer({ tracks, onTrackUpdate, isPlaying, getTrackLevel,
           tracks={tracks}
           sidechainSource={sidechainMap?.[t.id]}
           onSidechainChange={onSidechainChange}
+          getSettings={getTrackSettings}
         />
       ))}
       <div style={{ width: 1, background: 'var(--border-default)', margin: '0 4px', flexShrink: 0 }} />
@@ -331,6 +337,7 @@ export default function Mixer({ tracks, onTrackUpdate, isPlaying, getTrackLevel,
         setMasterComp={setMasterComp}
         getMasterCompReduction={getMasterCompReduction}
         getLUFS={getLUFS}
+        getMasterSettings={getMasterSettings}
         isPlaying={isPlaying}
       />
     </div>
