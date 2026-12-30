@@ -1,4 +1,4 @@
-import { useReducer, useRef, useCallback, useState, useEffect } from 'react';
+import { useReducer, useRef, useCallback, useMemo, useState, useEffect } from 'react';
 import { engine }                       from '../audio/engine.js';
 import { createReverb, createDelay, createDistortion, createChorus,
          createPhaser, createFlanger, createBitcrusher, createTapeSaturation } from '../audio/effects.js';
@@ -10,6 +10,7 @@ import { Freezer }                      from '../audio/Freezer.js';
 import { ProjectIO }                    from '../audio/ProjectIO.js';
 import { pluginRegistry }               from '../audio/PluginAPI.js';
 import { WarpEngine }                   from '../audio/WarpEngine.js';
+import { drumVoice, noteDuration, noteGain, notePitch, occurrences, songBeats } from '../audio/notes.js';
 import '../plugins/index.js'; // self-registers built-ins
 
 // ── Arp sequence builder ──────────────────────────────────────────
@@ -46,7 +47,25 @@ const CHORD_INTERVALS = {
 };
 
 // ── Real-time synth voice for MIDI clip playback ──────────────────
-function scheduleClipNote(ctx, pitch, time, durSec, trackId, params, chordIntervals = null) {
+const liveVoices = new Set(); // { osc, amp } of notes still sounding or about to
+function keepVoice(osc, amp) {
+  const voice = { osc, amp };
+  liveVoices.add(voice);
+  osc.onended = () => liveVoices.delete(voice);
+}
+function silenceVoices(ctx) {
+  const now = ctx.currentTime;
+  liveVoices.forEach(({ osc, amp }) => {
+    try {
+      amp.gain.cancelScheduledValues(now);
+      amp.gain.setTargetAtTime(0, now, 0.01);
+      osc.stop(now + 0.08);
+    } catch { /* already ended */ }
+  });
+  liveVoices.clear();
+}
+
+function scheduleClipNote(ctx, pitch, time, durSec, trackId, params, chordIntervals = null, level = 1) {
   const freq = 440 * Math.pow(2, (pitch - 69) / 12);
   if (freq > ctx.sampleRate / 2 - 100 || freq < 20) return;
   const bus  = engine.getBus(trackId);
@@ -63,7 +82,7 @@ function scheduleClipNote(ctx, pitch, time, durSec, trackId, params, chordInterv
   const amp = ctx.createGain();
   const atk = Math.max(0.003, attack  / 5000);
   const dec = Math.max(0.003, decay   / 5000);
-  const sus = Math.max(0.001, sustain / 250);
+  const sus = Math.max(0.001, sustain / 250) * level;
   const rel = Math.max(0.02,  release / 2000);
   amp.gain.setValueAtTime(0, time);
   amp.gain.linearRampToValueAtTime(sus, time + atk);
@@ -72,6 +91,7 @@ function scheduleClipNote(ctx, pitch, time, durSec, trackId, params, chordInterv
   amp.gain.linearRampToValueAtTime(0, time + durSec + rel);
   osc.connect(flt); flt.connect(amp); amp.connect(dest);
   osc.start(time); osc.stop(time + durSec + rel + 0.05);
+  keepVoice(osc, amp);
   // Chord mode: schedule additional voices for chord tones above root
   if (chordIntervals && chordIntervals.length > 1) {
     for (const semis of chordIntervals.slice(1)) {
@@ -88,15 +108,19 @@ function scheduleClipNote(ctx, pitch, time, durSec, trackId, params, chordInterv
       ca.gain.linearRampToValueAtTime(0, time + durSec + rel);
       co.connect(ca); ca.connect(dest);
       co.start(time); co.stop(time + durSec + rel + 0.05);
+      keepVoice(co, ca);
     }
   }
 }
 
 // ── ID helpers ────────────────────────────────────────────────────
+// The counters restart with the page but saved projects keep their ids, so each
+// session adds its own prefix; otherwise editing one note could change another.
+const SESSION = Date.now().toString(36);
 let _cid = 1, _nid = 1, _lid = 1;
-const cuid = () => `c${_cid++}`;
-const nuid = () => `n${_nid++}`;
-const luid = () => `l${_lid++}`;
+const cuid = () => `c${SESSION}_${_cid++}`;
+const nuid = () => `n${SESSION}_${_nid++}`;
+const luid = () => `l${SESSION}_${_lid++}`;
 
 // ── Clip & note defaults ──────────────────────────────────────────
 function mkNote(pitch, startBeat, durationBeats = 0.5, velocity = 100) {
@@ -141,9 +165,10 @@ function clipsReducer(state, action) {
     case 'UPDATE_CLIP':  return state.map(c => c.id === action.id ? { ...c, ...action.updates } : c);
     case 'ADD_NOTE':     return state.map(c => c.id === action.clipId
       ? { ...c, notes: [...(c.notes || []), { id: nuid(), ...action.note }] } : c);
-    case 'REMOVE_NOTE':  return state.map(c =>
+    // Copied clips can share note ids, so an edit names its clip.
+    case 'REMOVE_NOTE':  return state.map(c => c.id !== action.clipId ? c :
       ({ ...c, notes: (c.notes || []).filter(n => n.id !== action.noteId) }));
-    case 'UPDATE_NOTE':  return state.map(c =>
+    case 'UPDATE_NOTE':  return state.map(c => c.id !== action.clipId ? c :
       ({ ...c, notes: (c.notes || []).map(n => n.id === action.noteId ? { ...n, ...action.updates } : n) }));
     // ── Clip-level automation (points are clip-local: 0..clip.durationBeats) ──
     case 'ADD_CLIP_AUTO_LANE': return state.map(c => c.id !== action.clipId ? c :
@@ -252,6 +277,7 @@ function synthDrum(ctx, masterGain, type, time, trackBus, velocity = 100) {
 export function useDAWEngine(tracks, bpm, synthParams = {}) {
   const [clips, dispatchClips]     = useReducer(clipsReducer, null, makeInitialClips);
   const [autoLanes, dispatchAuto]  = useReducer(autoReducer, []);
+  const loopBeats = useMemo(() => songBeats(clips), [clips]);
   const [isPlaying, setIsPlayingState]       = useState(false);
   const [isRecording, setIsRecordingState]   = useState(false);
   const [currentBeat, setCurrentBeat]        = useState(-1);
@@ -320,7 +346,8 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
   const autoRef         = useRef(autoLanes);
   const clipsRef        = useRef(clips);
   const synthParamsRef  = useRef(synthParams);
-  const schedNotesRef   = useRef(new Set());
+  const clipBeatRef     = useRef(0); // clips are scheduled up to this transport beat
+  const loopBeatsRef    = useRef(32);
   const audioCacheRef   = useRef(new Map()); // clipId → decoded AudioBuffer (for non-inline buffers)
   const probsRef        = useRef(DEFAULT_PROBS);
   const velsRef         = useRef(DEFAULT_VELS);
@@ -339,6 +366,7 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
   const arpSeqRef       = useRef([]);
   // Always keep live: updated each render (safe — scheduler reads asynchronously)
   clipsRef.current       = clips;
+  loopBeatsRef.current   = loopBeats;
   synthParamsRef.current = synthParams;
   probsRef.current       = stepProbs;
   velsRef.current        = stepVels;
@@ -398,8 +426,69 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
     });
   }, [tracks]);
 
+  // ── Clip, audio and arpeggiator scheduler ────────────────────────
+  // Runs on every tick and picks up exactly where the last one stopped, so a
+  // note between two 16th steps is never skipped, whatever the tempo.
+  const scheduleClips = useCallback(() => {
+    const ctx     = engine.ctx;
+    const loop    = loopBeatsRef.current;
+    const beatNow = engine.getCurrentBeat();
+    const spb     = 60 / bpmRef.current;
+    // After a stall (a background tab), skip what is long past instead of playing it all at once.
+    const from    = Math.max(clipBeatRef.current, beatNow - 0.1 / spb);
+    const to      = beatNow + 0.13 / spb;
+    if (to <= from) return;
+    clipBeatRef.current = to;
+
+    // Clip automation takes precedence over track automation while its clip is playing.
+    applyClipAutomation(clipsRef.current, beatNow % loop, engine);
+
+    clipsRef.current.forEach(clip => {
+      const tr = tracksRef.current.find(t => t.id === clip.trackId);
+      if (!tr || tr.mute) return;
+      const clipStart = clip.startBeat ?? 0;
+      if (clip.type === 'midi') {
+        const cm = chordModeRef.current;
+        const intervals = cm.enabled ? (CHORD_INTERVALS[cm.type] ?? null) : null;
+        (clip.notes ?? []).forEach(note => {
+          occurrences(clipStart + (note.startBeat ?? 0), from, to, loop).forEach(beat => {
+            const startT = withLatencyComp(engine.beatToTime(beat), tr.latencyComp, ctx.currentTime);
+            if (clip.isDrums) {
+              synthDrum(ctx, engine.masterGain, drumVoice(notePitch(note)), startT, engine.getBus(clip.trackId), noteGain(note) * 100);
+              return;
+            }
+            const durSec = Math.max(0.05, noteDuration(note) * spb);
+            scheduleClipNote(ctx, notePitch(note), startT, durSec, clip.trackId, synthParamsRef.current, intervals, noteGain(note));
+          });
+        });
+      } else if (clip.type === 'audio') {
+        const buf = clip.audioBuffer ?? audioCacheRef.current.get(clip.id);
+        if (!buf) return;
+        occurrences(clipStart, from, to, loop).forEach(beat => {
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          src.connect(engine.getBus(clip.trackId)?.input ?? engine.masterGain);
+          src.start(withLatencyComp(engine.beatToTime(beat), tr.latencyComp, ctx.currentTime));
+        });
+      }
+    });
+
+    if (arpEnabledRef.current && arpSeqRef.current.length > 0) {
+      const rateMap      = { '1/4': 1, '1/8': 2, '1/16': 4, '1/32': 8 };
+      const stepsPerBeat = rateMap[arpRateRef.current] ?? 2;
+      const seq          = arpSeqRef.current;
+      const arpTrack     = tracksRef.current.find(t => t.id === arpTrackIdRef.current);
+      for (let s = Math.ceil(from * stepsPerBeat); s / stepsPerBeat < to; s++) {
+        const when   = withLatencyComp(engine.beatToTime(s / stepsPerBeat), arpTrack?.latencyComp, ctx.currentTime);
+        const durSec = Math.max(0.05, (arpGateRef.current / stepsPerBeat) * spb);
+        scheduleClipNote(ctx, seq[((s % seq.length) + seq.length) % seq.length], when, durSec, arpTrackIdRef.current, synthParamsRef.current);
+      }
+    }
+  }, []);
+
   // ── Sequencer scheduler ──────────────────────────────────────────
   const scheduler = useCallback(() => {
+    scheduleClips();
     const ctx = engine.ctx;
     const comp = latencyCompensation / 1000;
     const secsPerStep = (60 / bpmRef.current) / 4;
@@ -445,95 +534,13 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
       const autoExtras = applyAutomation(autoRef.current, beat, engine);
       morphAutoAmtRef.current = autoExtras.morph ?? null;
 
-      // ── MIDI clip note scheduling ──────────────────────────────
-      const LOOP_BEATS   = 32;
-      const beatNow      = engine.getCurrentBeat();
-      const spb          = 60 / bpmRef.current;
-      const lookBeats    = 0.13 / spb;
-      const loopCount    = Math.floor(beatNow / LOOP_BEATS);
-      // Clip automation takes precedence over track automation while its
-      // clip is playing. clip.startBeat is always within one loop iteration
-      // (like clip scheduling below), so compare against beatNow modulo the
-      // loop length rather than the ever-growing absolute transport beat.
-      applyClipAutomation(clipsRef.current, beatNow % LOOP_BEATS, engine);
-      clipsRef.current.forEach(clip => {
-        if (clip.type !== 'midi' || !clip.notes?.length) return;
-        const tr = tracksRef.current.find(t => t.id === clip.trackId);
-        if (!tr || tr.mute) return;
-        clip.notes.forEach(note => {
-          const localBeat = (clip.startBeat ?? 0) + (note.startBeat ?? 0);
-          for (let lc = loopCount; lc <= loopCount + 1; lc++) {
-            const absBeat = lc * LOOP_BEATS + localBeat;
-            if (absBeat >= beatNow && absBeat < beatNow + lookBeats) {
-              const key = `${clip.id}:${note.id}:${lc}`;
-              if (!schedNotesRef.current.has(key)) {
-                schedNotesRef.current.add(key);
-                const startT  = withLatencyComp(engine.beatToTime(absBeat), tr.latencyComp, ctx.currentTime);
-                const durSec  = Math.max(0.05, (note.durationBeats ?? 0.5) * spb);
-                const cm = chordModeRef.current;
-                const intervals = cm.enabled ? (CHORD_INTERVALS[cm.type] ?? null) : null;
-                scheduleClipNote(ctx, note.pitch, startT, durSec, clip.trackId, synthParamsRef.current, intervals);
-              }
-            }
-          }
-        });
-      });
-
-      // ── Audio clip scheduling ────────────────────────────────────
-      clipsRef.current.forEach(clip => {
-        if (clip.type !== 'audio') return;
-        const buf = clip.audioBuffer ?? audioCacheRef.current.get(clip.id);
-        if (!buf) return;
-        const tr2 = tracksRef.current.find(t => t.id === clip.trackId);
-        if (!tr2 || tr2.mute) return;
-        for (let lc = loopCount; lc <= loopCount + 1; lc++) {
-          const absBeat = lc * LOOP_BEATS + (clip.startBeat ?? 0);
-          if (absBeat >= beatNow && absBeat < beatNow + lookBeats) {
-            const key = `audio:${clip.id}:${lc}`;
-            if (!schedNotesRef.current.has(key)) {
-              schedNotesRef.current.add(key);
-              const when2 = withLatencyComp(engine.beatToTime(absBeat), tr2.latencyComp, ctx.currentTime);
-              const src = ctx.createBufferSource();
-              src.buffer = buf;
-              const bus2 = engine.getBus(clip.trackId);
-              src.connect(bus2?.input ?? engine.masterGain);
-              src.start(when2);
-            }
-          }
-        }
-      });
-
-      // ── Arpeggiator scheduling ───────────────────────────────────
-      if (arpEnabledRef.current && arpSeqRef.current.length > 0) {
-        const rateMap      = { '1/4': 1, '1/8': 2, '1/16': 4, '1/32': 8 };
-        const stepsPerBeat = rateMap[arpRateRef.current] ?? 2;
-        const stepBeats    = 1 / stepsPerBeat;
-        const firstStep    = Math.ceil(beatNow * stepsPerBeat);
-        const lastStep     = Math.floor((beatNow + lookBeats) * stepsPerBeat);
-        for (let s = firstStep; s <= lastStep; s++) {
-          const absBeat = s * stepBeats;
-          if (absBeat >= beatNow && absBeat < beatNow + lookBeats) {
-            const key = `arp:${s}`;
-            if (!schedNotesRef.current.has(key)) {
-              schedNotesRef.current.add(key);
-              const seq    = arpSeqRef.current;
-              const pitch  = seq[((s % seq.length) + seq.length) % seq.length];
-              const arpTrack = tracksRef.current.find(t => t.id === arpTrackIdRef.current);
-              const when3  = withLatencyComp(engine.beatToTime(absBeat), arpTrack?.latencyComp, ctx.currentTime);
-              const durSec = Math.max(0.05, stepBeats * arpGateRef.current * spb);
-              scheduleClipNote(ctx, pitch, when3, durSec, arpTrackIdRef.current, synthParamsRef.current);
-            }
-          }
-        }
-      }
-
       const delay = Math.max(0, (when - ctx.currentTime) * 1000);
       setTimeout(() => { if (isPlayingRef.current) setCurrentBeat(idx); }, delay);
       nextTimeRef.current += secsPerStep;
       stepRef.current = (stepRef.current + 1) % 16;
     }
     timerRef.current = setTimeout(scheduler, 25);
-  }, [latencyCompensation]);
+  }, [latencyCompensation, scheduleClips]);
 
   const startLiveWaveformTap = useCallback(() => {
     const stream = recorderRef.current.stream;
@@ -575,8 +582,9 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
     isPlayingRef.current = playing;
     if (playing) {
       engine.resume();
-      engine.startTransport(bpmRef.current);
-      schedNotesRef.current.clear();
+      // Drums and clips count from the same moment.
+      engine.startTransport(bpmRef.current, 0, 0.05);
+      clipBeatRef.current = 0;
       stepRef.current = 0;
       nextTimeRef.current = engine.ctx.currentTime + 0.05;
       scheduler();
@@ -590,6 +598,7 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
       }
     } else {
       clearTimeout(timerRef.current);
+      silenceVoices(engine.ctx); // long notes would ring on after Stop
       setCurrentBeat(-1);
       if (recorderRef.current.isRecording) {
         stopLiveWaveformTap();
@@ -726,8 +735,8 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
   const removeClip = useCallback((id)              => dispatchClips({ type: 'REMOVE_CLIP', id }), []);
   const updateClip = useCallback((id, updates)     => dispatchClips({ type: 'UPDATE_CLIP', id, updates }), []);
   const addNote    = useCallback((clipId, note)    => dispatchClips({ type: 'ADD_NOTE', clipId, note }), []);
-  const removeNote = useCallback((noteId)          => dispatchClips({ type: 'REMOVE_NOTE', noteId }), []);
-  const updateNote = useCallback((noteId, updates) => dispatchClips({ type: 'UPDATE_NOTE', noteId, updates }), []);
+  const removeNote = useCallback((clipId, noteId)  => dispatchClips({ type: 'REMOVE_NOTE', clipId, noteId }), []);
+  const updateNote = useCallback((clipId, noteId, updates) => dispatchClips({ type: 'UPDATE_NOTE', clipId, noteId, updates }), []);
 
   const armTrack = useCallback((trackId, armed) => {
     setArmedTracks(prev => { const n = new Set(prev); armed ? n.add(trackId) : n.delete(trackId); return n; });
@@ -835,14 +844,14 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
   const freezeTrack = useCallback(async (trackId) => {
     const clipsSnap = clips; // closure captures current
     try {
-      const { frozen, peaks } = await Freezer.freeze(trackId, 32, bpmRef.current, clipsSnap);
+      const { frozen, peaks } = await Freezer.freeze(trackId, loopBeatsRef.current, bpmRef.current, clipsSnap);
       // Replace audio clips with frozen version
       const audioClips = clipsSnap.filter(c => c.trackId === trackId && c.audioBuffer);
       audioClips.forEach(c => dispatchClips({ type: 'REMOVE_CLIP', id: c.id }));
       dispatchClips({
         type: 'ADD_CLIP',
         clip: {
-          id: cuid(), trackId, startBeat: 0, durationBeats: 32,
+          id: cuid(), trackId, startBeat: 0, durationBeats: loopBeatsRef.current,
           type: 'audio', name: 'FROZEN', color: '#888888',
           audioBuffer: frozen, waveformData: peaks, frozen: true,
         },
@@ -863,15 +872,13 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
       tracks,
       clips,
       automationLanes: autoLanes,
+      synthParams,
+      steps: sequencerSteps, stepProbs, stepVels,
     });
-  }, [projectName, bpm, tracks, clips, autoLanes]);
+  }, [projectName, bpm, tracks, clips, autoLanes, synthParams, sequencerSteps, stepProbs, stepVels]);
 
-  const loadProject = useCallback(async (file) => {
-    const project = await ProjectIO.load(file, engine.ctx);
-    dispatchClips({ type: 'SET_ALL', clips: project.clips });
-    dispatchAuto({ type: 'SET_ALL', lanes: project.automationLanes ?? [] });
-    if (project.name) setProjectName(project.name);
-  }, []);
+  // Reads the file only. App puts it on screen, because it holds the tracks and tempo.
+  const readProject = useCallback((file) => ProjectIO.load(file, engine.ctx), []);
 
   // ── Per-track swing ───────────────────────────────────────────────
   const updateTrackSwing = useCallback((name, val) => {
@@ -888,7 +895,7 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
   // ── Automation recording ──────────────────────────────────────────
   const recordAutomation = useCallback((trackId, param, value) => {
     if (!isPlayingRef.current || !autoRecordingRef.current) return;
-    const beat = Math.round((engine.getCurrentBeat() % 32) * 8) / 8; // 1/8-beat grid
+    const beat = Math.round((engine.getCurrentBeat() % loopBeatsRef.current) * 8) / 8; // 1/8-beat grid
     const lane = autoRef.current.find(l => l.trackId === trackId && l.param === param);
     const pt = { id: mkPtId(), beat, value };
     if (lane) {
@@ -1125,6 +1132,9 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
     setStepProbs(template.stepProbs ?? DEFAULT_PROBS);
     setStepVels(template.stepVels  ?? DEFAULT_VELS);
     engine.resetMastering?.();
+    // Undo must not bring back the previous project's clips.
+    undoStackRef.current = [];
+    redoStackRef.current = [];
     setTemplateVersion(v => v + 1);
   }, []);
 
@@ -1140,7 +1150,7 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
 
   return {
     // Clips
-    clips, selectedClipId, setSelectedClipId,
+    clips, loopBeats, selectedClipId, setSelectedClipId,
     addClip, removeClip, updateClip,
     addNote, removeNote, updateNote,
     dispatchClips: dispatchClipsTracked,
@@ -1217,7 +1227,7 @@ export function useDAWEngine(tracks, bpm, synthParams = {}) {
     // Melody + Quantize
     insertMelody, setClipNotes,
     // Project
-    projectName, setProjectName, saveProject, loadProject,
+    projectName, setProjectName, saveProject, readProject,
     // Template
     applyTemplate, templateVersion,
   };

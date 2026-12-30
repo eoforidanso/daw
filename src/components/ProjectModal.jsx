@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react';
+import { MIDI_ACCEPT } from './MidiImportReport';
 
-export default function ProjectModal({ projectName, onSave, onLoad, onClose, onRename, onNewProject }) {
+export default function ProjectModal({ projectName, onSave, onLoad, onClose, onRename, onNewProject, onImportMidi }) {
   const fileRef = useRef(null);
+  const midiRef = useRef(null);
   const [status, setStatus] = useState('');
   const [busy, setBusy]     = useState(false);
 
@@ -81,6 +83,22 @@ export default function ProjectModal({ projectName, onSave, onLoad, onClose, onR
           ✦ NEW PROJECT
         </button>
 
+        {/* MIDI import */}
+        <button
+          onClick={() => midiRef.current?.click()}
+          disabled={busy}
+          style={{
+            padding: '10px 0', borderRadius: 4, border: '1px solid var(--border-strong)',
+            background: 'var(--bg-section)', color: 'var(--accent-yellow)',
+            fontFamily: 'var(--font-mono)', fontSize: 'calc(9px * var(--font-scale, 1))', letterSpacing: '0.2em',
+            cursor: 'pointer', width: '100%',
+          }}
+        >
+          ♪ IMPORT MIDI
+        </button>
+        <input ref={midiRef} type="file" accept={MIDI_ACCEPT} aria-label="Import a MIDI file" style={{ display: 'none' }}
+          onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) onImportMidi(file); }} />
+
         {/* Actions */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
           <button
@@ -126,7 +144,8 @@ export default function ProjectModal({ projectName, onSave, onLoad, onClose, onR
 
         {/* Hints */}
         <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))', color: 'var(--text-muted)', lineHeight: 1.8, letterSpacing: '0.08em' }}>
-          <div>• Clips, notes, automation lanes and mixer state are saved.</div>
+          <div>• Tracks, tempo, clips, notes, drum pattern, synth and automation are saved.</div>
+          <div>• Mixer EQ, effects, plugins and mastering are not saved yet.</div>
           <div>• Recorded audio is embedded as base64 WAV.</div>
           <div>• Click outside or ✕ to close.</div>
         </div>

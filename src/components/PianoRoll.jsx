@@ -1,21 +1,20 @@
-import { useState, useRef, useCallback, useEffect } from 'react';
+import { useState, useRef, useCallback, useLayoutEffect, useMemo } from 'react';
 
 // ── Constants ─────────────────────────────────────────────────────
 const PX_PER_BEAT = 80;
 const NOTE_H      = 12;       // px per semitone row
-const MIN_PITCH   = 24;       // C2
-const MAX_PITCH   = 96;       // C7
-const TOTAL_NOTES = MAX_PITCH - MIN_PITCH + 1;
+const LOW_KEY     = 21;       // A0 and C8: the ends of a full piano
+const HIGH_KEY    = 108;
+const RULER_H     = 20;       // .pr-ruler
 const PIANO_W     = 56;
 const DEFAULT_DUR = 0.5;      // beats
 const RESIZE_ZONE = 8;        // px on the right edge that starts resize
-const TOTAL_BEATS = 32;
+const MIN_BEATS   = 32;
+const WINDOW      = 16;       // beats drawn beyond each edge of the view
 
 const NOTE_NAMES  = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 const BLACK_SET   = new Set([1,3,6,8,10]);
 
-function pitchToY(pitch) { return (MAX_PITCH - pitch) * NOTE_H; }
-function yToPitch(y) { return MAX_PITCH - Math.floor(y / NOTE_H); }
 function beatToX(beat) { return beat * PX_PER_BEAT; }
 function xToBeat(x) { return Math.max(0, x / PX_PER_BEAT); }
 function snapBeat(b, grid = 0.25) { return Math.round(b / grid) * grid; }
@@ -53,11 +52,50 @@ function VelocityBar({ note, onChange }) {
   );
 }
 
-export default function PianoRoll({ notes = [], onAddNote, onRemoveNote, onUpdateNote, onNotePlay }) {
+const NO_NOTES = [];
+
+export default function PianoRoll({ clipId, clips = [], onClipChange, notes = NO_NOTES, beats = MIN_BEATS, onAddNote, onRemoveNote, onUpdateNote, onNotePlay }) {
+  // Always a full piano, and further still if the clip has notes beyond it.
+  const { lowest, highest, totalBeats } = useMemo(() => {
+    let low = LOW_KEY, high = HIGH_KEY, end = Math.max(MIN_BEATS, beats);
+    for (const n of notes) {
+      low = Math.min(low, n.pitch); high = Math.max(high, n.pitch);
+      end = Math.max(end, n.startBeat + n.durationBeats);
+    }
+    return { lowest: low, highest: high, totalBeats: Math.ceil((end - 1e-6) / 4) * 4 };
+  }, [notes, beats]);
+  const pitchToY = (pitch) => (highest - pitch) * NOTE_H;
+  const yToPitch = (y) => Math.max(lowest, Math.min(highest, highest - Math.floor(y / NOTE_H)));
+
   const [playingPitch, setPlayingPitch] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
   const [hoverBeat, setHoverBeat] = useState(null);
   const gridRef = useRef(null);
+  const keysRef = useRef(null);
+  // Only the notes near the view are drawn; a whole song would make dragging crawl.
+  const [view, setView] = useState({ from: 0, to: MIN_BEATS });
+  const updateView = useCallback(() => {
+    const el = gridRef.current;
+    if (!el) return;
+    if (keysRef.current) keysRef.current.scrollTop = el.scrollTop;
+    const from = Math.floor(el.scrollLeft / PX_PER_BEAT / WINDOW) * WINDOW - WINDOW;
+    const to   = Math.ceil((el.scrollLeft + (el.clientWidth || 1600)) / PX_PER_BEAT / WINDOW) * WINDOW + WINDOW;
+    setView(v => (v.from === from && v.to === to ? v : { from, to }));
+  }, []);
+
+  // Open each clip on its first notes rather than on an empty corner of the keyboard.
+  useLayoutEffect(() => {
+    const el = gridRef.current;
+    if (!el) return;
+    const first = notes.reduce((a, n) => (!a || n.startBeat < a.startBeat ? n : a), null);
+    el.scrollLeft = first ? Math.max(0, beatToX(first.startBeat) - PX_PER_BEAT) : 0;
+    el.scrollTop  = Math.max(0, pitchToY(first?.pitch ?? 60) - el.clientHeight / 2);
+    updateView();
+    setSelectedId(null);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clipId]);
+
+  const shown = useMemo(() => notes.filter(n => n.startBeat < view.to && n.startBeat + n.durationBeats > view.from), [notes, view]);
   const dragRef = useRef({ type: 'none' });
 
   // ── Hit testing ──────────────────────────────────────────────────
@@ -73,8 +111,8 @@ export default function PianoRoll({ notes = [], onAddNote, onRemoveNote, onUpdat
     const rect = gridRef.current?.getBoundingClientRect();
     if (!rect) return null;
     const x = e.clientX - rect.left + (gridRef.current?.scrollLeft ?? 0);
-    const y = e.clientY - rect.top  + (gridRef.current?.scrollTop  ?? 0) - NOTE_H; // ruler offset
-    const pitch = Math.max(MIN_PITCH, Math.min(MAX_PITCH, yToPitch(y)));
+    const y = e.clientY - rect.top  + (gridRef.current?.scrollTop  ?? 0) - RULER_H;
+    const pitch = yToPitch(y);
     const beat  = xToBeat(x);
     return { x, y, pitch, beat };
   };
@@ -104,14 +142,15 @@ export default function PianoRoll({ notes = [], onAddNote, onRemoveNote, onUpdat
       if (d.type === 'move') {
         // Vertical: compute delta pitch from mouse Y (use grid scroll)
         const gridEl = gridRef.current;
-        const gy = ev.clientY - (gridEl?.getBoundingClientRect().top ?? 0) + (gridEl?.scrollTop ?? 0) - NOTE_H;
-        const newPitch = Math.max(MIN_PITCH, Math.min(MAX_PITCH, yToPitch(gy)));
+        const gy = ev.clientY - (gridEl?.getBoundingClientRect().top ?? 0) + (gridEl?.scrollTop ?? 0) - RULER_H;
+        const newPitch = yToPitch(gy);
         onUpdateNote(d.noteId, {
-          startBeat: Math.max(0, snapBeat(d.startBeat + dBeats)),
+          // The distance snaps, not the note, so played-in timing survives a change of pitch.
+          startBeat: Math.max(0, d.startBeat + snapBeat(dBeats)),
           pitch: newPitch,
         });
       } else if (d.type === 'resize') {
-        const newDur = Math.max(0.25, snapBeat(d.startDur + dBeats));
+        const newDur = Math.max(Math.min(0.25, d.startDur), d.startDur + snapBeat(dBeats));
         onUpdateNote(d.noteId, { durationBeats: newDur });
       }
     };
@@ -158,25 +197,36 @@ export default function PianoRoll({ notes = [], onAddNote, onRemoveNote, onUpdat
     if (g) setHoverBeat(snapBeat(g.beat));
   };
 
-  // Build rows from MAX_PITCH down to MIN_PITCH
   const rows = [];
-  for (let p = MAX_PITCH; p >= MIN_PITCH; p--) rows.push(p);
+  for (let p = highest; p >= lowest; p--) rows.push(p);
 
-  const gridWidth = TOTAL_BEATS * PX_PER_BEAT;
+  const gridWidth = totalBeats * PX_PER_BEAT;
+  const lines = (every, colour) => `repeating-linear-gradient(to right, ${colour} 0 1px, transparent 1px ${every * PX_PER_BEAT}px)`;
 
   return (
-    <div className="piano-roll">
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+    {clips.length > 0 && (
+      <label style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 10px', background: 'var(--bg-panel)', borderBottom: '1px solid var(--border-default)', fontFamily: 'var(--font-mono)', fontSize: 'calc(9px * var(--font-scale, 1))', color: 'var(--text-secondary)' }}>
+        CLIP
+        <select value={clipId ?? ''} onChange={e => onClipChange?.(e.target.value)}
+          style={{ font: 'inherit', background: 'var(--bg-element)', color: 'var(--text-primary)', border: '1px solid var(--border-default)', borderRadius: 2, padding: '2px 6px' }}>
+          {clips.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
+        </select>
+      </label>
+    )}
+    <div className="piano-roll" style={{ flex: 1, minHeight: 0, height: 'auto' }}>
       {/* ── Piano keyboard ── */}
-      <div className="piano-keys">
-        <div style={{ height: NOTE_H + 4, background: 'var(--bg-void)', borderBottom: '1px solid var(--border-default)' }} />
+      <div className="piano-keys" ref={keysRef} style={{ paddingTop: 0 }}
+        onScroll={() => { const el = gridRef.current; if (el && el.scrollTop !== keysRef.current.scrollTop) el.scrollTop = keysRef.current.scrollTop; }}>
+        <div style={{ height: RULER_H, position: 'sticky', top: 0, zIndex: 3, background: 'var(--bg-void)', borderBottom: '1px solid var(--border-default)' }} />
         {rows.map(pitch => {
           const black = isBlack(pitch);
           const name  = NOTE_NAMES[pitch % 12];
           const oct   = Math.floor(pitch / 12) - 1;
           return (
-            <div key={pitch} className="piano-key-row" onClick={() => handleKeyClick(pitch)}>
+            <div key={pitch} className="piano-key-row" style={{ height: NOTE_H }} onClick={() => handleKeyClick(pitch)}>
               {black ? (
-                <div className={`piano-key-black ${playingPitch === pitch ? 'playing' : ''}`} />
+                <div className={`piano-key-black ${playingPitch === pitch ? 'playing' : ''}`} style={{ height: NOTE_H, margin: 0 }} />
               ) : (
                 <div className={`piano-key-white ${playingPitch === pitch ? 'playing' : ''}`}>
                   <span>{name === 'C' ? `C${oct}` : ''}</span>
@@ -191,6 +241,7 @@ export default function PianoRoll({ notes = [], onAddNote, onRemoveNote, onUpdat
       <div
         ref={gridRef}
         className="piano-roll-grid-area"
+        onScroll={updateView}
         onMouseDown={handleGridMouseDown}
         onMouseMove={handleGridMouseMove}
         onMouseLeave={() => setHoverBeat(null)}
@@ -198,7 +249,7 @@ export default function PianoRoll({ notes = [], onAddNote, onRemoveNote, onUpdat
       >
         {/* Ruler */}
         <div className="pr-ruler" style={{ width: gridWidth }}>
-          {Array.from({ length: TOTAL_BEATS / 4 }, (_, i) => (
+          {Array.from({ length: totalBeats / 4 }, (_, i) => (
             <div key={i} className="pr-bar-mark" style={{ width: PX_PER_BEAT * 4 }}>
               <span>Bar {i + 1}</span>
             </div>
@@ -215,20 +266,14 @@ export default function PianoRoll({ notes = [], onAddNote, onRemoveNote, onUpdat
                 key={pitch}
                 className={`pr-row${black ? ' black-key' : ''}${isC ? ' bar-start' : ''}`}
                 style={{ width: gridWidth }}
-              >
-                {/* Beat grid lines */}
-                {Array.from({ length: TOTAL_BEATS }, (_, i) => (
-                  <div key={i} className="pr-grid-line" style={{
-                    left: i * PX_PER_BEAT,
-                    background: i % 4 === 0 ? 'var(--border-subtle)' : 'var(--border-faint)',
-                  }} />
-                ))}
-              </div>
+              />
             );
           })}
+          {/* Beat and bar lines, painted once instead of one element per beat per key */}
+          <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', backgroundImage: `${lines(4, 'var(--border-strong)')}, ${lines(1, 'var(--border-faint)')}` }} />
 
           {/* MIDI notes — rendered over the rows */}
-          {notes.map(note => {
+          {shown.map(note => {
             const top     = pitchToY(note.pitch);
             const left    = beatToX(note.startBeat);
             const width   = Math.max(8, beatToX(note.durationBeats) - 2);
@@ -285,7 +330,7 @@ export default function PianoRoll({ notes = [], onAddNote, onRemoveNote, onUpdat
             fontFamily: 'var(--font-mono)', fontSize: 'calc(7px * var(--font-scale, 1))',
             color: 'var(--text-muted)', letterSpacing: '0.12em',
           }}>VEL</div>
-          {notes.map(note => (
+          {shown.map(note => (
             <VelocityBar
               key={note.id}
               note={note}
@@ -294,6 +339,7 @@ export default function PianoRoll({ notes = [], onAddNote, onRemoveNote, onUpdat
           ))}
         </div>
       </div>
+    </div>
     </div>
   );
 }

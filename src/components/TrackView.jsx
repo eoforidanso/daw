@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import AutomationLane from './AutomationLane';
 import { WarpOverlay } from './WarpMarkerEditor';
 import { AUTO_PARAMS } from '../audio/AutomationEngine';
 
 const PX_PER_BEAT  = 30;
 const TRACK_H      = 60;
-const TOTAL_BEATS  = 32;
 
 function ClipAudioWaveform({ waveformData, width }) {
   const canRef = useRef(null);
@@ -70,23 +69,26 @@ function LiveWaveformCanvas({ getLiveWaveform, width, height = TRACK_H }) {
   return <canvas ref={canRef} style={{ position: 'absolute', inset: 0, width, height, pointerEvents: 'none' }} />;
 }
 
-function MidiMiniRoll({ notes, width, color }) {
+// Memoised and drawn as one shape: an imported part can hold thousands of notes.
+const MidiMiniRoll = memo(function MidiMiniRoll({ notes, beats, width }) {
   if (!notes?.length) return null;
-  const maxB   = Math.max(...notes.map(n => n.startBeat + n.durationBeats)) || 1;
-  const pitches = notes.map(n => n.pitch);
-  const lo = Math.min(...pitches), hi = Math.max(...pitches);
+  let maxB = beats || 1, lo = 127, hi = 0;
+  for (const n of notes) {
+    maxB = Math.max(maxB, n.startBeat + n.durationBeats);
+    lo = Math.min(lo, n.pitch); hi = Math.max(hi, n.pitch);
+  }
   const range = Math.max(hi - lo, 4);
   return (
     <svg width={width} height={36} style={{ position: 'absolute', top: 14, left: 0 }}>
-      {notes.map(n => {
+      <path fill="#fff" opacity={0.85} d={notes.map(n => {
         const x = (n.startBeat / maxB) * width;
         const w = Math.max(2, (n.durationBeats / maxB) * width - 1);
-        const y = 34 - ((n.pitch - lo) / range) * 30;
-        return <rect key={n.id} x={x} y={y} width={w} height={2.5} rx={1} fill={color} opacity={0.8} />;
-      })}
+        const y = 32 - ((n.pitch - lo) / range) * 30;
+        return `M${x.toFixed(1)},${y.toFixed(1)}h${w.toFixed(1)}v2.5h${(-w).toFixed(1)}z`;
+      }).join('')} />
     </svg>
   );
-}
+});
 
 // ── Per-track automation panel header ────────────────────────────
 function AutoHeader({ trackId, trackColor, autoLanes, onAddLane, onRemoveLane }) {
@@ -99,7 +101,7 @@ function AutoHeader({ trackId, trackColor, autoLanes, onAddLane, onRemoveLane })
         <button
           onClick={() => setOpen(o => !o)}
           style={{
-            width: '100%', padding: '4px 8px', background: 'none',
+            width: '100%', height: 17, minHeight: 17, padding: '0 8px', background: 'none', // 18 with its border, like the lane beside it
             border: 'none', display: 'flex', alignItems: 'center', gap: 6,
             cursor: 'pointer', color: 'var(--text-muted)',
           }}
@@ -231,12 +233,17 @@ export default function TrackView({
   // freeze
   frozenTracks, onFreezeTrack,
   // clip selection + warp
-  selectedClipId, onClipSelect,
+  selectedClipId, onClipSelect, onClipOpen,
+  totalBeats = 32,
   warpMarkers, onAddWarpMarker, onUpdateWarpMarker, onDeleteWarpMarker,
 }) {
   const rafRef   = useRef(null);
   const phRef    = useRef(null);
   const startRef = useRef(null);
+  const headersRef = useRef(null);
+  const lanesRef   = useRef(null);
+  // The names and the lanes scroll separately but have to stay level.
+  const level = (from, to) => { if (to.current && to.current.scrollTop !== from.current.scrollTop) to.current.scrollTop = from.current.scrollTop; };
 
   // Track which tracks show automation
   const [autoOpen, setAutoOpen] = useState({});
@@ -245,30 +252,30 @@ export default function TrackView({
 
   useEffect(() => {
     if (!isPlaying) {
-      if (phRef.current) phRef.current.style.left = '0px';
+      phRef.current?.style.setProperty('--playhead', '0px');
       return;
     }
     startRef.current = performance.now();
-    const totalPx   = TOTAL_BEATS * PX_PER_BEAT;
+    const totalPx   = totalBeats * PX_PER_BEAT;
     const secPerBeat = 60 / bpm;
     const animate = (now) => {
       const elapsed = (now - startRef.current) / 1000;
-      const px = Math.min((elapsed / secPerBeat) * PX_PER_BEAT, totalPx);
-      if (phRef.current) phRef.current.style.left = `${px}px`;
+      const px = ((elapsed / secPerBeat) * PX_PER_BEAT) % totalPx; // playback loops
+      phRef.current?.style.setProperty('--playhead', `${px}px`);
       rafRef.current = requestAnimationFrame(animate);
     };
     rafRef.current = requestAnimationFrame(animate);
     return () => cancelAnimationFrame(rafRef.current);
-  }, [isPlaying, bpm]);
+  }, [isPlaying, bpm, totalBeats]);
 
-  const laneWidth = TOTAL_BEATS * PX_PER_BEAT;
+  const laneWidth = totalBeats * PX_PER_BEAT;
 
   const toggleAuto = (trackId) => setAutoOpen(prev => ({ ...prev, [trackId]: !prev[trackId] }));
 
   return (
     <div className="track-view">
       {/* Track headers */}
-      <div className="track-headers">
+      <div className="track-headers" ref={headersRef} onScroll={() => level(headersRef, lanesRef)}>
         <div className="track-ruler-spacer"><span>TRACKS</span></div>
         {tracks.map(t => {
           const isArmed  = armedTracks?.has(t.id) ?? false;
@@ -326,11 +333,11 @@ export default function TrackView({
       </div>
 
       {/* Arrangement lanes */}
-      <div className="track-lanes">
-        <div className="lanes-content" style={{ width: laneWidth }}>
+      <div className="track-lanes" ref={lanesRef} style={{ overflowY: 'auto' }} onScroll={() => level(lanesRef, headersRef)}>
+        <div className="lanes-content" ref={phRef} style={{ width: laneWidth }}>
           {/* Ruler */}
           <div className="lane-ruler">
-            {Array.from({ length: 8 }, (_, i) => (
+            {Array.from({ length: totalBeats / 4 }, (_, i) => (
               <div key={i} className="ruler-mark" style={{ width: PX_PER_BEAT * 4 }}>
                 <span>Bar {i + 1}</span>
               </div>
@@ -358,6 +365,8 @@ export default function TrackView({
                         className="clip"
                         style={{ left, width, outline: isSelected ? `2px solid var(--accent-cyan)` : 'none', outlineOffset: -1 }}
                         onClick={e => { e.stopPropagation(); onClipSelect?.(clip.id); }}
+                        onDoubleClick={() => { if (clip.type === 'midi') onClipOpen?.(clip.id); }}
+                        title={clip.type === 'midi' ? 'Double-click to edit in the Piano Roll' : undefined}
                       >
                         <div className="clip-body" style={{ background: clip.color + (clip.frozen ? '88' : 'cc') }} />
                         <div className="clip-header">
@@ -383,7 +392,7 @@ export default function TrackView({
                           <ClipAudioWaveform waveformData={clip.waveformData} width={width} />
                         )}
                         {clip.type === 'midi' && (
-                          <MidiMiniRoll notes={clip.notes} width={width} color={clip.color} />
+                          <MidiMiniRoll notes={clip.notes} beats={clip.durationBeats} width={width} />
                         )}
                         {/* Warp marker overlay for selected audio clips */}
                         {isSelected && onAddWarpMarker && (
@@ -400,7 +409,7 @@ export default function TrackView({
                     );
                   })}
                   {/* Playhead */}
-                  {isPlaying && <div ref={phRef} className="playhead" />}
+                  {isPlaying && <div className="playhead" style={{ left: 'var(--playhead, 0px)' }} />}
                   {/* Recording flash + live waveform preview */}
                   {isRecording && armedTracks?.has(t.id) && (
                     <>
@@ -425,6 +434,7 @@ export default function TrackView({
                   <AutomationLane
                     key={lane.id}
                     lane={lane}
+                    totalBeats={totalBeats}
                     onAdd={onAddAutoPoint}
                     onUpdate={onUpdateAutoPoint}
                     onRemove={onRemoveAutoPoint}

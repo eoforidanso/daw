@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { MIDI_ACCEPT } from './MidiImportReport';
 import { TEMPLATES, TEMPLATE_ORDER } from '../audio/templates.js';
 import { AutoSave } from '../audio/AutoSave.js';
 
@@ -60,7 +61,8 @@ function RecentCard({ entry, onRestore }) {
   );
 }
 
-export default function TemplateModal({ onSelect, recents = [] }) {
+export default function TemplateModal({ onSelect, onImportMidi, recents = [] }) {
+  const midiRef = useRef(null);
   const [selected, setSelected] = useState('edm');
   const tpl = TEMPLATES[selected];
 
@@ -177,6 +179,19 @@ export default function TemplateModal({ onSelect, recents = [] }) {
           borderTop: '1px solid var(--border-faint)',
           display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 10,
         }}>
+          <button
+            onClick={() => midiRef.current?.click()}
+            style={{
+              marginRight: 'auto', padding: '10px 18px', borderRadius: 4,
+              border: '1px solid var(--accent-yellow)', background: 'none',
+              color: 'var(--accent-yellow)', fontFamily: 'var(--font-mono)',
+              fontSize: 'calc(9px * var(--font-scale, 1))', letterSpacing: '0.15em', cursor: 'pointer',
+            }}
+          >
+            ♪ IMPORT MIDI
+          </button>
+          <input ref={midiRef} type="file" accept={MIDI_ACCEPT} aria-label="Import a MIDI file" style={{ display: 'none' }}
+            onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) onImportMidi(file); }} />
           <button
             onClick={() => onSelect(TEMPLATES['empty'])}
             style={{

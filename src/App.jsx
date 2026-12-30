@@ -34,6 +34,9 @@ import { useDAWEngine }   from './hooks/useDAWEngine'
 import { AutoSave }       from './audio/AutoSave.js'
 import { VersionHistory } from './audio/VersionHistory.js'
 import { StemExport }     from './audio/StemExport.js'
+import { MIDIImport }     from './audio/MIDIImport.js'
+import { songBars }       from './audio/notes.js'
+import MidiImportReport   from './components/MidiImportReport'
 
 const INITIAL_SYNTH = {
   osc1Type: 'sawtooth', osc1Detune: 0,
@@ -59,6 +62,7 @@ export default function App() {
   const [microTourTab, setMicroTourTab] = useState(null);
   const prevBottomTab                   = useRef(null);
   const [selectedClipId, setSelectedClipId] = useState(null);
+  const [pianoClipId, setPianoClipId]       = useState(null);
   const [synthParams, setSynthParams] = useState(INITIAL_SYNTH);
   // Check for a recoverable draft once on mount
   const [draft] = useState(() => {
@@ -75,6 +79,7 @@ export default function App() {
   const [currentVersionId, setCurrentVersionId]   = useState(null);
   const [showTutorial, setShowTutorial]           = useState(false);
   const [showExport, setShowExport]               = useState(false);
+  const [midiReport, setMidiReport]               = useState(null);
   const [perfGrid,   setPerfGrid]                 = useState(null);
   const [perfLabels, setPerfLabels]               = useState(null);
 
@@ -97,6 +102,7 @@ export default function App() {
     name: daw.projectName, bpm, tracks,
     clips: daw.clips, autoLanes: daw.autoLanes,
     steps: daw.sequencerSteps, warpMarkers: daw.warpMarkers,
+    synthParams, // the WAV export plays the clips with these
   };
 
   // Show tutorial on first visit, 800ms after a project loads
@@ -113,9 +119,8 @@ export default function App() {
     const id = setInterval(() => {
       const state = autoSaveRef.current;
       if (!state.tracks?.length) return;
-      AutoSave.saveDraft(state);
+      if (AutoSave.saveDraft(state)) setLastSaved(Date.now());
       AutoSave.addRecent(state);
-      setLastSaved(Date.now());
       setRecents(AutoSave.getRecents());
     }, 30_000);
     return () => clearInterval(id);
@@ -132,7 +137,7 @@ export default function App() {
         steps: daw.sequencerSteps,
         clips: daw.clips,
         synthParams,
-      }, { numBars: 8 });
+      }, { numBars: songBars(daw.clips) });
     } catch (e) { console.error('Stem export failed:', e); }
   }, [bpm, tracks, daw.sequencerSteps, daw.clips, synthParams]);
 
@@ -147,6 +152,40 @@ export default function App() {
     daw.applyTemplate(template);
     setShowTemplateModal(false);
   }, [daw]);
+
+  // A .mid file becomes a new project, the same way a template does.
+  const handleImportMidi = useCallback(async (file) => {
+    try {
+      const song = MIDIImport.parse(await file.arrayBuffer(), file.name);
+      if (tracks.length && !window.confirm('Importing replaces the project that is open. Anything you have not saved as a .void file will be lost. Import anyway?')) return;
+      daw.setIsPlaying(false);
+      handleApplyTemplate(song);
+      setSelectedClipId(null);
+      setPianoClipId(song.clips[0].id);
+      setCenterTab('arrange');
+      setShowProject(false);
+      setMidiReport({ ...song, trackCount: song.tracks.length, bars: songBars(song.clips) });
+    } catch (e) {
+      setMidiReport({ error: e.message });
+    }
+  }, [tracks.length, daw, handleApplyTemplate]);
+
+  const handleLoadProject = useCallback(async (file) => {
+    const project = await daw.readProject(file);
+    daw.setIsPlaying(false);
+    handleApplyTemplate({
+      projectName: project.name,
+      bpm:         project.bpm ?? bpm,
+      tracks:      project.tracks ?? tracks,
+      clips:       project.clips,
+      autoLanes:   project.automationLanes,
+      synthParams: Object.keys(project.synthParams ?? {}).length ? project.synthParams : undefined,
+      // Files saved before the drum pattern was kept leave the current one alone.
+      steps:       project.steps ?? daw.sequencerSteps,
+      stepProbs:   project.stepProbs,
+      stepVels:    project.stepVels,
+    });
+  }, [daw, bpm, tracks, handleApplyTemplate]);
 
   const handleNewProject = useCallback(() => {
     setShowProject(false);
@@ -220,7 +259,14 @@ export default function App() {
     setBottomTab('samples');
   }, []);
 
-  const pianoClip = daw.clips.find(c => c.trackId === 6 && c.type === 'midi') ?? null;
+  const midiClips = daw.clips.filter(c => c.type === 'midi');
+  const pianoClip = midiClips.find(c => c.id === pianoClipId)
+    ?? midiClips.find(c => c.trackId === 6) ?? midiClips.find(c => c.notes?.length) ?? midiClips[0] ?? null;
+  const pianoClips = midiClips.map(c => {
+    const track = tracks.find(t => t.id === c.trackId)?.name ?? 'No track';
+    const name  = c.name ?? c.label ?? 'Clip';
+    return { id: c.id, label: `${name === track ? track : `${track} — ${name}`} (${c.notes?.length ?? 0} notes)` };
+  });
   const drumTracks = tracks.filter(t => t.type === 'drum');
 
   return (
@@ -234,7 +280,7 @@ export default function App() {
       )}
 
       {showTemplateModal && !showRestoreModal && (
-        <TemplateModal onSelect={handleApplyTemplate} recents={recents} />
+        <TemplateModal onSelect={handleApplyTemplate} onImportMidi={handleImportMidi} recents={recents} />
       )}
 
       {showVersionHistory && (
@@ -245,6 +291,8 @@ export default function App() {
           currentVersionId={currentVersionId}
         />
       )}
+
+      {midiReport && <MidiImportReport report={midiReport} onClose={() => setMidiReport(null)} />}
 
       {showExport && (
         <ExportModal
@@ -270,7 +318,8 @@ export default function App() {
           projectName={daw.projectName}
           onRename={daw.setProjectName}
           onSave={daw.saveProject}
-          onLoad={daw.loadProject}
+          onLoad={handleLoadProject}
+          onImportMidi={handleImportMidi}
           onClose={() => setShowProject(false)}
           onNewProject={handleNewProject}
         />
@@ -345,6 +394,8 @@ export default function App() {
               onFreezeTrack={daw.freezeTrack}
               selectedClipId={selectedClipId}
               onClipSelect={setSelectedClipId}
+              onClipOpen={id => { setPianoClipId(id); setCenterTab('piano'); }}
+              totalBeats={daw.loopBeats}
               warpMarkers={daw.warpMarkers}
               onAddWarpMarker={daw.addWarpMarker}
               onUpdateWarpMarker={daw.updateWarpMarker}
@@ -353,11 +404,15 @@ export default function App() {
           )}
           {centerTab === 'piano' && (
             <PianoRoll
-              notes={pianoClip?.notes ?? []}
+              clipId={pianoClip?.id}
+              clips={pianoClips}
+              onClipChange={setPianoClipId}
+              notes={pianoClip?.notes}
+              beats={pianoClip?.durationBeats}
               onAddNote={note => pianoClip && daw.addNote(pianoClip.id, note)}
-              onRemoveNote={daw.removeNote}
-              onUpdateNote={daw.updateNote}
-              onNotePlay={(freq) => daw.playNote(freq, 0.5, 6)}
+              onRemoveNote={id => daw.removeNote(pianoClip.id, id)}
+              onUpdateNote={(id, updates) => daw.updateNote(pianoClip.id, id, updates)}
+              onNotePlay={(freq) => daw.playNote(freq, 0.5, pianoClip?.trackId ?? 6)}
             />
           )}
           {centerTab === 'perform' && (
